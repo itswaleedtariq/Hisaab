@@ -41,16 +41,18 @@ def configure_logging(level: int = logging.INFO) -> None:
 
 def create_app(container: Container | None = None) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if getattr(app.state, "container", None) is None:
-            app.state.container = build_sqlite(os.environ.get("HISAAB_DB", "data/hisaab.db"))
+    async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        if getattr(fastapi_app.state, "container", None) is None:
+            fastapi_app.state.container = build_sqlite(
+                os.environ.get("HISAAB_DB", "data/hisaab.db")
+            )
         yield
-        app.state.container.close()
+        fastapi_app.state.container.close()
 
-    app = FastAPI(title="Hisaab", version="0.2.0", lifespan=lifespan)
-    app.state.container = container
+    application = FastAPI(title="Hisaab", version="0.2.0", lifespan=lifespan)
+    application.state.container = container
 
-    @app.middleware("http")
+    @application.middleware("http")
     async def request_id(request: Request, call_next):  # type: ignore[no-untyped-def]
         rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
         token = request_id_var.set(rid)
@@ -61,10 +63,10 @@ def create_app(container: Container | None = None) -> FastAPI:
         response.headers["X-Request-ID"] = rid
         return response
 
-    install_error_handlers(app)
+    install_error_handlers(application)
     for module in (users, groups, expenses, ledger, reports):
-        app.include_router(module.router)
-    return app
+        application.include_router(module.router)
+    return application
 
 
 def _default_app() -> FastAPI:
