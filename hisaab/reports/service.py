@@ -8,9 +8,9 @@ from concurrent.futures import Future
 from hisaab.domain.clock import Clock
 from hisaab.domain.errors import ReportJobNotFoundError, ValidationError
 from hisaab.domain.models import JobStatus, ReportJob
-from hisaab.expenses.service import Membership
 from hisaab.reports.repository import ReportJobRepository
 from hisaab.reports.worker import ReportWorker
+from hisaab.users.membership import Membership
 
 PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 

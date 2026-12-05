@@ -17,9 +17,9 @@ from hisaab.domain.money import Money
 from hisaab.domain.uow import UnitOfWork
 from hisaab.events.bus import EventPublisher
 from hisaab.events.events import SettlementRecorded
-from hisaab.expenses.service import Membership
 from hisaab.ledger.planner import SettlementPlanner
 from hisaab.ledger.repository import LedgerReader, SettlementRepository
+from hisaab.users.membership import Membership
 
 logger = logging.getLogger(__name__)
 

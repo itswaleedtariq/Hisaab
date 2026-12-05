@@ -6,7 +6,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
-from typing import Any, Protocol
+from typing import Any
 
 from hisaab.domain.clock import Clock
 from hisaab.domain.errors import (
@@ -17,7 +17,7 @@ from hisaab.domain.errors import (
     NotGroupAdminError,
     NotGroupMemberError,
 )
-from hisaab.domain.models import Expense, ExpenseStatus, Group, SplitType
+from hisaab.domain.models import Expense, ExpenseStatus, SplitType
 from hisaab.domain.money import Money
 from hisaab.domain.uow import UnitOfWork
 from hisaab.events.bus import EventPublisher
@@ -25,18 +25,9 @@ from hisaab.events.events import ExpenseRecorded, ExpenseVoided
 from hisaab.expenses.builder import ExpenseBuilder
 from hisaab.expenses.repository import ExpenseRepository
 from hisaab.splitting.factory import SplitStrategyFactory
+from hisaab.users.membership import Membership
 
 logger = logging.getLogger(__name__)
-
-
-class Membership(Protocol):
-    """The part of GroupService that Expenses needs (ISP)."""
-
-    def require_member(self, group_id: int, user_id: int) -> Group: ...
-
-    def members(self, group_id: int, actor_id: int) -> list[int]: ...
-
-    def ensure_can_record_expenses(self, group_id: int) -> None: ...
 
 
 @dataclass(frozen=True)
