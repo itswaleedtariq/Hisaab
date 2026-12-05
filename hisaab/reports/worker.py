@@ -13,7 +13,6 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 from hisaab.domain.clock import Clock
-from hisaab.domain.errors import HisaabError
 from hisaab.domain.models import JobStatus, ReportJob
 from hisaab.domain.uow import UnitOfWork
 from hisaab.expenses.repository import ExpenseRepository
@@ -65,9 +64,11 @@ class ReportWorker:
             )
             self._jobs.update(done)
             logger.info("report job %s done: %s", job.id, path)
-        except (HisaabError, OSError, KeyError) as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            # Thread boundary: nothing above this frame would see the error, so every
+            # failure must end the job as FAILED (DEF-02, waiver W-01).
             failed = dataclasses.replace(
                 running, status=JobStatus.FAILED, error=str(exc), finished_at=self._clock.now()
             )
             self._jobs.update(failed)
-            logger.error("report job %s failed: %s", job.id, exc)
+            logger.exception("report job %s failed", job.id)

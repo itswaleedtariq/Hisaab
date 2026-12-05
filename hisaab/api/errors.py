@@ -65,7 +65,7 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(_body(exc, status), status_code=status, headers=headers)
 
     @app.exception_handler(Exception)
-    async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+    async def _unexpected(request: Request, _exc: Exception) -> JSONResponse:
         # The single allowed broad handler: last line of defence at the API boundary.
         logger.exception("unhandled error on %s %s", request.method, request.url.path)
         return JSONResponse(
