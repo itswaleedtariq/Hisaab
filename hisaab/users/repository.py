@@ -59,10 +59,12 @@ class InMemoryUserRepository(UserRepository):
             return user
 
     def get(self, user_id: int) -> User | None:
-        return self._users.get(user_id)
+        with self._lock:
+            return self._users.get(user_id)
 
     def find_by_email(self, email: str) -> User | None:
-        return next((u for u in self._users.values() if u.email == email), None)
+        with self._lock:  # DEF-05: iterate only while no writer can change the dict
+            return next((u for u in self._users.values() if u.email == email), None)
 
 
 class InMemoryGroupRepository(GroupRepository):
