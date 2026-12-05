@@ -44,6 +44,7 @@ from hisaab.users.repository import GroupRepository, UserRepository
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
+_BEGIN = {"IMMEDIATE": "BEGIN IMMEDIATE", "DEFERRED": "BEGIN DEFERRED"}
 
 
 class Database:
@@ -70,6 +71,9 @@ class Database:
 
     @contextmanager
     def transaction(self, mode: str = "IMMEDIATE") -> Iterator[sqlite3.Connection]:
+        begin = _BEGIN.get(mode)
+        if begin is None:  # never build SQL from a caller's string (DEF-03, QR-11)
+            raise ValueError(f"unknown transaction mode {mode!r}")
         conn = self.connection()
         if self._local.depth > 0:  # join the outer transaction
             self._local.depth += 1
@@ -79,7 +83,7 @@ class Database:
                 self._local.depth -= 1
             return
         try:
-            conn.execute(f"BEGIN {mode}")
+            conn.execute(begin)
         except sqlite3.Error as exc:
             raise PersistenceError("could not start a transaction") from exc
         self._local.depth = 1
