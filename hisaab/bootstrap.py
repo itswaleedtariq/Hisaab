@@ -15,7 +15,7 @@ from hisaab.events.bus import EventBus
 from hisaab.expenses.repository import ExpenseRepository, InMemoryExpenseRepository
 from hisaab.expenses.service import ExpenseService
 from hisaab.ledger.facade import SettlementFacade
-from hisaab.ledger.locks import LockRegistry
+from hisaab.ledger.locks import DEFAULT_LOCK_TIMEOUT_S, LockRegistry
 from hisaab.ledger.planner import SettlementPlanner
 from hisaab.ledger.repository import (
     InMemoryLedgerRepository,
@@ -122,10 +122,13 @@ def build_in_memory(clock: Clock | None = None, report_dir: Path | None = None) 
 
 
 def build_sqlite(
-    db_path: str | Path, clock: Clock | None = None, report_dir: Path | None = None
+    db_path: str | Path,
+    clock: Clock | None = None,
+    report_dir: Path | None = None,
+    lock_timeout_s: float = DEFAULT_LOCK_TIMEOUT_S,
 ) -> Container:
     db = Database(db_path)
-    locks = LockRegistry()
+    locks = LockRegistry(timeout_s=lock_timeout_s)
     repos = _Repos(
         SqliteUserRepository(db),
         SqliteGroupRepository(db),
