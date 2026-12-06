@@ -1,9 +1,11 @@
 """DEF-07 / refactoring R-03: no test-only hook on ReportService; wait by job id.
+DEF-15: finished jobs are not kept in the worker.
 
 Owner: Waleed Tariq.
 """
 
 import threading
+import time
 
 import pytest
 
@@ -50,3 +52,29 @@ def test_waiting_for_an_unknown_job_is_an_error(svc):
     _service, worker = svc
     with pytest.raises(KeyError):
         worker.wait(999, timeout=1)
+
+
+# --- DEF-15: the worker must not keep a future for every job it ever ran -----------
+def wait_until(condition, seconds=5.0):
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.01)
+    return True
+
+
+def test_finished_jobs_are_forgotten_even_if_nobody_waits(people, svc):
+    """A running server never calls wait(); finished jobs must still be released."""
+    service, worker = svc
+    for _ in range(20):
+        service.request(people.group_id, people.ali, "2026-11", "csv")
+    assert wait_until(lambda: worker.in_flight() == 0)
+
+
+def test_waiting_again_for_a_finished_job_returns_at_once(people, svc):
+    service, worker = svc
+    job = service.request(people.group_id, people.ali, "2026-11", "csv")
+    worker.wait(job.id, timeout=5)
+    worker.wait(job.id, timeout=0)  # already finished and forgotten: no KeyError, no wait
+    assert service.status(job.id, people.ali).status is JobStatus.DONE
