@@ -23,6 +23,7 @@ def record_expense(
     c: ContainerDep,
     idempotency_key: IdempotencyKey = None,
 ) -> ExpenseOut:
+    """FR-04: record an expense; a repeated Idempotency-Key returns the first result."""
     expense = c.expenses.record(
         NewExpense(
             group_id=group_id,

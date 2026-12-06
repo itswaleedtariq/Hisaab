@@ -14,6 +14,7 @@ from hisaab.domain.money import Money
 
 
 class SplitType(StrEnum):
+    """The four ways an expense can be divided (FR-05 to FR-08)."""
     EQUAL = "equal"
     EXACT = "exact"
     PERCENT = "percent"
@@ -21,17 +22,20 @@ class SplitType(StrEnum):
 
 
 class ExpenseStatus(StrEnum):
+    """An expense is active until it is voided (FR-09)."""
     ACTIVE = "active"
     VOIDED = "voided"
 
 
 class LedgerSource(StrEnum):
+    """What caused a ledger entry."""
     EXPENSE = "expense"
     VOID = "void"
     SETTLEMENT = "settlement"
 
 
 class JobStatus(StrEnum):
+    """Life cycle of a report job: pending, running, then done or failed."""
     PENDING = "pending"
     RUNNING = "running"
     DONE = "done"
@@ -40,6 +44,7 @@ class JobStatus(StrEnum):
 
 @dataclass(frozen=True)
 class User:
+    """A registered person."""
     id: int
     name: str
     email: str
@@ -48,6 +53,7 @@ class User:
 
 @dataclass(frozen=True)
 class Group:
+    """A set of people who share expenses; the creator is the admin."""
     id: int
     name: str
     admin_id: int
@@ -56,6 +62,7 @@ class Group:
 
 @dataclass(frozen=True)
 class Share:
+    """How much of one expense a participant owes."""
     user_id: int
     amount: Money
 
@@ -107,6 +114,7 @@ class Transfer:
 
 @dataclass(frozen=True)
 class Settlement:
+    """A recorded payment from one member to another (FR-12)."""
     id: int | None
     group_id: int
     from_user_id: int
@@ -117,6 +125,7 @@ class Settlement:
 
 @dataclass(frozen=True)
 class ReportJob:
+    """A background report request and its outcome (FR-14)."""
     id: int | None
     group_id: int
     period: str  # YYYY-MM

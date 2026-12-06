@@ -13,13 +13,14 @@ from __future__ import annotations
 import logging
 import sqlite3
 import threading
+from collections import defaultdict
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import date, datetime
 from importlib import resources
 from pathlib import Path
 
-from hisaab.domain.errors import DuplicateEmailError, PersistenceError
+from hisaab.domain.errors import ConflictError, DuplicateEmailError, PersistenceError
 from hisaab.domain.models import (
     Expense,
     ExpenseStatus,
@@ -48,17 +49,25 @@ _BEGIN = {"IMMEDIATE": "BEGIN IMMEDIATE", "DEFERRED": "BEGIN DEFERRED"}
 
 
 class Database:
+    """SQLite file with one connection per thread, WAL and nested-safe transactions."""
     def __init__(self, path: str | Path) -> None:
         self._path = str(path)
         self._local = threading.local()
+        self._opened: list[sqlite3.Connection] = []  # every thread's connection (DEF-10)
+        self._opened_guard = threading.Lock()
         self.migrate()
 
     # --- connections and transactions --------------------------------------
     def connection(self) -> sqlite3.Connection:
+        """This thread's connection, opened on first use."""
         conn = getattr(self._local, "conn", None)
         if conn is None:
             try:
-                conn = sqlite3.connect(self._path, timeout=5.0, isolation_level=None)
+                # check_same_thread=False only so close() can close it from the shutting-down
+                # thread; during normal work each connection is still used by one thread only.
+                conn = sqlite3.connect(
+                    self._path, timeout=5.0, isolation_level=None, check_same_thread=False
+                )
                 conn.row_factory = sqlite3.Row
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.execute("PRAGMA foreign_keys=ON")
@@ -67,10 +76,13 @@ class Database:
                 raise PersistenceError("could not open the database") from exc
             self._local.conn = conn
             self._local.depth = 0
+            with self._opened_guard:
+                self._opened.append(conn)
         return conn
 
     @contextmanager
     def transaction(self, mode: str = "IMMEDIATE") -> Iterator[sqlite3.Connection]:
+        """A transaction; joins the caller's if one is already open on this thread."""
         begin = _BEGIN.get(mode)
         if begin is None:  # never build SQL from a caller's string (DEF-03, QR-11)
             raise ValueError(f"unknown transaction mode {mode!r}")
@@ -79,6 +91,8 @@ class Database:
             self._local.depth += 1
             try:
                 yield conn
+            except sqlite3.Error as exc:  # translate here too, not only at the outer level (DEF-06)
+                raise PersistenceError("database write failed") from exc
             finally:
                 self._local.depth -= 1
             return
@@ -91,13 +105,26 @@ class Database:
             yield conn
             conn.execute("COMMIT")
         except sqlite3.Error as exc:
-            conn.execute("ROLLBACK")
+            self._rollback(conn)
             raise PersistenceError("database write failed") from exc
         except BaseException:
-            conn.execute("ROLLBACK")
+            self._rollback(conn)
             raise
         finally:
             self._local.depth = 0
+
+    def _rollback(self, conn: sqlite3.Connection) -> None:
+        """Roll back. If ROLLBACK fails too, log it and drop the connection, so the
+        error that caused the rollback is the one the caller sees (DEF-09)."""
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            logger.exception("rollback failed; discarding this thread's connection")
+            stale = getattr(self._local, "conn", None)
+            self._local.conn = None
+            if stale is not None:
+                with suppress(sqlite3.Error):
+                    stale.close()
 
     def query(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
         try:
@@ -106,13 +133,17 @@ class Database:
             raise PersistenceError("database read failed") from exc
 
     def close(self) -> None:
-        conn = getattr(self._local, "conn", None)
-        if conn is not None:
-            conn.close()
-            self._local.conn = None
+        """Close the connections of all threads, not only the caller's (DEF-10)."""
+        with self._opened_guard:
+            opened, self._opened = self._opened, []
+        for conn in opened:
+            with suppress(sqlite3.Error):
+                conn.close()
+        self._local.conn = None
 
     # --- schema ----------------------------------------------------------
     def migrate(self) -> None:
+        """Create the schema if this file has none yet."""
         conn = self.connection()
         exists = conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_version'"
@@ -128,6 +159,7 @@ class Database:
 
 
 class SqliteUnitOfWork(UnitOfWork):
+    """Group lock, then BEGIN IMMEDIATE; nested calls join the outer transaction."""
     def __init__(self, db: Database, locks: LockRegistry) -> None:
         self._db = db
         self._locks = locks
@@ -143,16 +175,23 @@ class SqliteUnitOfWork(UnitOfWork):
             yield
 
 
+def _unique_violation(exc: PersistenceError, column: str) -> bool:
+    cause = exc.__cause__
+    return isinstance(cause, sqlite3.IntegrityError) and column in str(cause)
+
+
 def _dt(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
 
 # --- Users and Groups ------------------------------------------------------
 class SqliteUserRepository(UserRepository):
+    """Users in SQLite; UNIQUE(email) backs the duplicate check."""
     def __init__(self, db: Database) -> None:
         self._db = db
 
     def add(self, name: str, email: str, created_at: datetime) -> User:
+        """Insert one row and return it with its new id."""
         try:
             with self._db.transaction() as conn:
                 cur = conn.execute(
@@ -179,10 +218,12 @@ class SqliteUserRepository(UserRepository):
 
 
 class SqliteGroupRepository(GroupRepository):
+    """Groups and memberships in SQLite."""
     def __init__(self, db: Database) -> None:
         self._db = db
 
     def add(self, name: str, admin_id: int, created_at: datetime) -> Group:
+        """Insert one row and return it with its new id."""
         with self._db.transaction() as conn:
             cur = conn.execute(
                 "INSERT INTO groups (name, admin_id, created_at) VALUES (?, ?, ?)",
@@ -191,6 +232,7 @@ class SqliteGroupRepository(GroupRepository):
         return Group(cur.lastrowid, name, admin_id, created_at)  # type: ignore[arg-type]
 
     def get(self, group_id: int) -> Group | None:
+        """The row with this id, or None."""
         rows = self._db.query("SELECT * FROM groups WHERE id = ?", (group_id,))
         if not rows:
             return None
@@ -198,6 +240,7 @@ class SqliteGroupRepository(GroupRepository):
         return Group(r["id"], r["name"], r["admin_id"], _dt(r["created_at"]))  # type: ignore[arg-type]
 
     def add_member(self, group_id: int, user_id: int, joined_at: datetime) -> None:
+        """Add a member; adding the same member twice changes nothing."""
         with self._db.transaction() as conn:
             conn.execute(
                 "INSERT OR IGNORE INTO memberships (group_id, user_id, joined_at) VALUES (?, ?, ?)",
@@ -211,6 +254,7 @@ class SqliteGroupRepository(GroupRepository):
             )
 
     def member_ids(self, group_id: int) -> list[int]:
+        """Member ids in the order they joined."""
         rows = self._db.query(
             "SELECT user_id FROM memberships WHERE group_id = ? ORDER BY joined_at, rowid",
             (group_id,),
@@ -219,11 +263,36 @@ class SqliteGroupRepository(GroupRepository):
 
 
 # --- Expenses ----------------------------------------------------------------
+_EXPENSES_OF_GROUP = "SELECT * FROM expenses WHERE group_id = ? ORDER BY id"
+_EXPENSES_OF_MONTH = (
+    "SELECT * FROM expenses WHERE group_id = ? AND substr(spent_on, 1, 7) = ? ORDER BY id"
+)
+_SHARES_OF_GROUP = (
+    "SELECT s.expense_id, s.user_id, s.amount_paisa FROM expense_shares s "
+    "JOIN expenses e ON e.id = s.expense_id WHERE e.group_id = ? ORDER BY s.rowid"
+)
+_SHARES_OF_MONTH = (
+    "SELECT s.expense_id, s.user_id, s.amount_paisa FROM expense_shares s "
+    "JOIN expenses e ON e.id = s.expense_id "
+    "WHERE e.group_id = ? AND substr(e.spent_on, 1, 7) = ? ORDER BY s.rowid"
+)
+
+
 class SqliteExpenseRepository(ExpenseRepository):
+    """Expenses and shares in SQLite."""
     def __init__(self, db: Database) -> None:
         self._db = db
 
     def add(self, expense: Expense) -> Expense:
+        """Insert one row and return it with its new id."""
+        try:
+            return self._insert(expense)
+        except PersistenceError as exc:
+            if _unique_violation(exc, "expenses.idempotency_key"):
+                raise ConflictError("idempotency key already used") from exc
+            raise
+
+    def _insert(self, expense: Expense) -> Expense:
         with self._db.transaction() as conn:
             cur = conn.execute(
                 """INSERT INTO expenses (group_id, payer_id, amount_paisa, split_type, category,
@@ -263,31 +332,34 @@ class SqliteExpenseRepository(ExpenseRepository):
             conn.execute("UPDATE expenses SET status = ? WHERE id = ?", (status.value, expense_id))
 
     def list_for_group(self, group_id: int, period: str | None = None) -> list[Expense]:
+        """All of a group's expenses (optionally one month) in two queries, not one per
+        expense (DEF-13): the expenses, then every share of those expenses at once."""
         if period:
-            rows = self._db.query(
-                "SELECT * FROM expenses WHERE group_id = ? AND substr(spent_on, 1, 7) = ? "
-                "ORDER BY id",
-                (group_id, period),
-            )
+            rows = self._db.query(_EXPENSES_OF_MONTH, (group_id, period))
+            share_rows = self._db.query(_SHARES_OF_MONTH, (group_id, period))
         else:
-            rows = self._db.query(
-                "SELECT * FROM expenses WHERE group_id = ? ORDER BY id", (group_id,)
-            )
-        return [self._load(r) for r in rows]
+            rows = self._db.query(_EXPENSES_OF_GROUP, (group_id,))
+            share_rows = self._db.query(_SHARES_OF_GROUP, (group_id,))
+        shares: dict[int, list[Share]] = defaultdict(list)
+        for s in share_rows:
+            shares[s["expense_id"]].append(Share(s["user_id"], Money(s["amount_paisa"])))
+        return [self._load(r, tuple(shares[r["id"]])) for r in rows]
 
-    def _load(self, r: sqlite3.Row) -> Expense:
-        shares = self._db.query(
-            "SELECT user_id, amount_paisa FROM expense_shares WHERE expense_id = ? "
-            "ORDER BY rowid",
-            (r["id"],),
-        )
+    def _load(self, r: sqlite3.Row, shares: tuple[Share, ...] | None = None) -> Expense:
+        if shares is None:
+            rows = self._db.query(
+                "SELECT user_id, amount_paisa FROM expense_shares WHERE expense_id = ? "
+                "ORDER BY rowid",
+                (r["id"],),
+            )
+            shares = tuple(Share(s["user_id"], Money(s["amount_paisa"])) for s in rows)
         return Expense(
             id=r["id"],
             group_id=r["group_id"],
             payer_id=r["payer_id"],
             amount=Money(r["amount_paisa"]),
             split_type=SplitType(r["split_type"]),
-            shares=tuple(Share(s["user_id"], Money(s["amount_paisa"])) for s in shares),
+            shares=shares,
             spent_on=date.fromisoformat(r["spent_on"]),
             created_by=r["created_by"],
             created_at=_dt(r["created_at"]),  # type: ignore[arg-type]
@@ -300,10 +372,12 @@ class SqliteExpenseRepository(ExpenseRepository):
 
 # --- Ledger and Settlement --------------------------------------------------
 class SqliteLedgerRepository(LedgerRepository):
+    """The append-only ledger in SQLite."""
     def __init__(self, db: Database) -> None:
         self._db = db
 
     def append(self, entries: list[LedgerEntry]) -> None:
+        """Insert ledger entries; rows are never updated or deleted."""
         with self._db.transaction() as conn:
             conn.executemany(
                 """INSERT INTO ledger_entries
@@ -317,6 +391,7 @@ class SqliteLedgerRepository(LedgerRepository):
             )
 
     def entries(self, group_id: int) -> list[LedgerEntry]:
+        """Every ledger entry of a group, oldest first."""
         rows = self._db.query(
             "SELECT * FROM ledger_entries WHERE group_id = ? ORDER BY id", (group_id,)
         )
@@ -334,6 +409,7 @@ class SqliteLedgerRepository(LedgerRepository):
         ]
 
     def balances(self, group_id: int) -> dict[int, Money]:
+        """Sum of ledger entries per user in the group."""
         rows = self._db.query(
             "SELECT user_id, SUM(amount_paisa) AS total FROM ledger_entries "
             "WHERE group_id = ? GROUP BY user_id",
@@ -343,10 +419,12 @@ class SqliteLedgerRepository(LedgerRepository):
 
 
 class SqliteSettlementRepository(SettlementRepository):
+    """Settlement payments in SQLite."""
     def __init__(self, db: Database) -> None:
         self._db = db
 
     def add(self, settlement: Settlement) -> Settlement:
+        """Insert one row and return it with its new id."""
         with self._db.transaction() as conn:
             cur = conn.execute(
                 """INSERT INTO settlements
@@ -358,6 +436,7 @@ class SqliteSettlementRepository(SettlementRepository):
         return Settlement(**{**settlement.__dict__, "id": cur.lastrowid})
 
     def list_for_group(self, group_id: int) -> list[Settlement]:
+        """A group's settlements, oldest first."""
         rows = self._db.query(
             "SELECT * FROM settlements WHERE group_id = ? ORDER BY id", (group_id,)
         )
@@ -370,10 +449,12 @@ class SqliteSettlementRepository(SettlementRepository):
 
 # --- Reports -----------------------------------------------------------------
 class SqliteReportJobRepository(ReportJobRepository):
+    """Report jobs in SQLite."""
     def __init__(self, db: Database) -> None:
         self._db = db
 
     def add(self, job: ReportJob) -> ReportJob:
+        """Insert one row and return it with its new id."""
         with self._db.transaction() as conn:
             cur = conn.execute(
                 """INSERT INTO report_jobs (group_id, period, format, status, requested_by,
@@ -384,6 +465,7 @@ class SqliteReportJobRepository(ReportJobRepository):
         return ReportJob(**{**job.__dict__, "id": cur.lastrowid})
 
     def get(self, job_id: int) -> ReportJob | None:
+        """The row with this id, or None."""
         rows = self._db.query("SELECT * FROM report_jobs WHERE id = ?", (job_id,))
         if not rows:
             return None
@@ -402,6 +484,7 @@ class SqliteReportJobRepository(ReportJobRepository):
         )
 
     def update(self, job: ReportJob) -> None:
+        """Store the job's new status, file and error."""
         with self._db.transaction() as conn:
             conn.execute(
                 "UPDATE report_jobs SET status = ?, file_path = ?, error = ?, finished_at = ? "

@@ -20,95 +20,99 @@ class ValidationError(HisaabError):
 
 
 class InvalidAmountError(ValidationError):
-    pass
+    """An amount is not a valid number of paisa or is out of range."""
 
 
 class InvalidSplitError(ValidationError):
-    pass
+    """Split parameters break the rules of their split type."""
 
 
 class InvalidExpenseError(ValidationError):
-    pass
+    """An expense field breaks a rule (date, text length, missing part)."""
 
 
 class InvalidEmailError(ValidationError):
-    pass
+    """An email address is not valid."""
 
 
 class InvalidSettlementError(ValidationError):
-    pass
+    """A payment or plan breaks a settlement rule."""
 
 
 class GroupTooSmallError(ValidationError):
-    pass
+    """The group needs at least two members first (FR-02)."""
 
 
 # --- 404 -------------------------------------------------------------------
 class NotFoundError(HisaabError):
-    pass
+    """The requested object does not exist (HTTP 404)."""
 
 
 class UserNotFoundError(NotFoundError):
-    pass
+    """No user with this id."""
 
 
 class GroupNotFoundError(NotFoundError):
-    pass
+    """No group with this id."""
 
 
 class ExpenseNotFoundError(NotFoundError):
-    pass
+    """No expense with this id."""
 
 
 class ReportJobNotFoundError(NotFoundError):
-    pass
+    """No report job with this id."""
 
 
 # --- 403 -------------------------------------------------------------------
 class PermissionDeniedError(HisaabError):
-    pass
+    """The caller may not do this (HTTP 403)."""
 
 
 class NotGroupMemberError(PermissionDeniedError):
-    pass
+    """The caller or a named person is not in the group (QR-09)."""
 
 
 class NotGroupAdminError(PermissionDeniedError):
-    pass
+    """Only the group admin (or the creator) may do this."""
 
 
 # --- 409 -------------------------------------------------------------------
 class ConflictError(HisaabError):
-    pass
+    """The request clashes with the current state (HTTP 409)."""
 
 
 class DuplicateEmailError(ConflictError):
-    pass
+    """The email is already registered (FR-01)."""
 
 
 class AlreadyMemberError(ConflictError):
-    pass
+    """The user is already in the group."""
 
 
 class MemberHasBalanceError(ConflictError):
-    pass
+    """A member with a non-zero balance cannot leave (FR-03)."""
 
 
 class CannotRemoveAdminError(ConflictError):
-    pass
+    """The admin cannot be removed from their group."""
 
 
 class ExpenseAlreadyVoidedError(ConflictError):
-    pass
+    """The expense was voided before."""
+
+
+class ReportNotReadyError(ConflictError):
+    """The report job has not finished, or it failed; there is no file to download."""
 
 
 # --- 503 -------------------------------------------------------------------
 class ConcurrencyError(HisaabError):
-    pass
+    """The request could not get its turn (HTTP 503)."""
 
 
 class LockTimeoutError(ConcurrencyError):
-    pass
+    """The group stayed busy longer than the lock timeout."""
 
 
 class NestedGroupLockError(ConcurrencyError):

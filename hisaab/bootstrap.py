@@ -15,7 +15,7 @@ from hisaab.events.bus import EventBus
 from hisaab.expenses.repository import ExpenseRepository, InMemoryExpenseRepository
 from hisaab.expenses.service import ExpenseService
 from hisaab.ledger.facade import SettlementFacade
-from hisaab.ledger.locks import LockRegistry
+from hisaab.ledger.locks import DEFAULT_LOCK_TIMEOUT_S, LockRegistry
 from hisaab.ledger.planner import SettlementPlanner
 from hisaab.ledger.repository import (
     InMemoryLedgerRepository,
@@ -35,7 +35,7 @@ from hisaab.persistence.sqlite import (
     SqliteUnitOfWork,
     SqliteUserRepository,
 )
-from hisaab.reports.exporters import CsvExporter
+from hisaab.reports.exporters import CsvExporter, HtmlStatementExporter
 from hisaab.reports.repository import InMemoryReportJobRepository, ReportJobRepository
 from hisaab.reports.service import ReportService
 from hisaab.reports.worker import ReportWorker
@@ -51,6 +51,7 @@ from hisaab.users.service import GroupService, UserService
 
 @dataclass
 class Container:
+    """Every service of one running Hisaab, as wired by the composition root."""
     users: UserService
     groups: GroupService
     expenses: ExpenseService
@@ -96,15 +97,17 @@ def _wire(
         repos.ledger, SettlementPlanner(), repos.settlements, bus, groups, uow, clock
     )
     worker = ReportWorker(
-        repos.jobs, repos.expenses, {"csv": CsvExporter()}, uow, clock, report_dir
+        repos.jobs, repos.expenses, {"csv": CsvExporter(), "html": HtmlStatementExporter()},
+        uow, clock, report_dir,
     )
-    reports = ReportService(repos.jobs, worker, groups, clock)
+    reports = ReportService(repos.jobs, worker, groups, clock, formats=("csv", "html"))
     return Container(
         users, groups, expenses, settlement, reports, worker, repos.ledger, bus, locks, database
     )
 
 
 def build_in_memory(clock: Clock | None = None, report_dir: Path | None = None) -> Container:
+    """Wire Hisaab on in-memory repositories (unit tests)."""
     locks = LockRegistry()
     repos = _Repos(
         InMemoryUserRepository(),
@@ -121,10 +124,14 @@ def build_in_memory(clock: Clock | None = None, report_dir: Path | None = None) 
 
 
 def build_sqlite(
-    db_path: str | Path, clock: Clock | None = None, report_dir: Path | None = None
+    db_path: str | Path,
+    clock: Clock | None = None,
+    report_dir: Path | None = None,
+    lock_timeout_s: float = DEFAULT_LOCK_TIMEOUT_S,
 ) -> Container:
+    """Wire Hisaab on a SQLite file (the API and integration tests)."""
     db = Database(db_path)
-    locks = LockRegistry()
+    locks = LockRegistry(timeout_s=lock_timeout_s)
     repos = _Repos(
         SqliteUserRepository(db),
         SqliteGroupRepository(db),

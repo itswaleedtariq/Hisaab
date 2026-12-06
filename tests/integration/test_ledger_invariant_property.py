@@ -1,5 +1,11 @@
 """QR-02: balances of a group always sum to zero after any sequence of
-expenses, voids and settlements (property-based, Hypothesis)."""
+expenses, voids and settlements (property-based, Hypothesis).
+
+CI runs 100 sequences. The M3 acceptance run uses 1,000:
+    QR02_SEQUENCES=1000 pytest tests/integration/test_ledger_invariant_property.py
+"""
+
+import os
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -21,7 +27,7 @@ ops = st.lists(
 )
 
 
-@settings(max_examples=100, deadline=None)
+@settings(max_examples=int(os.environ.get("QR02_SEQUENCES", "100")), deadline=None)
 @given(ops)
 def test_qr02_balances_always_sum_to_zero(operations):
     c = build_in_memory(clock=FixedClock(NOW))

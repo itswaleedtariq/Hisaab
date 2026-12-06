@@ -39,7 +39,7 @@ def add_expense(r, spent_on=date(2026, 11, 3), description=None):
 
 def run(r, actor, period="2026-11", fmt="csv"):
     job = r.reports.request(r.group_id, actor, period, fmt)
-    r.reports.last_future.result(timeout=5)
+    r.worker.wait(job.id, timeout=5)
     return job, r.reports.status(job.id, actor)
 
 
@@ -104,7 +104,7 @@ def test_unexpected_error_still_marks_job_failed(r):
     """DEF-02: any error inside the worker thread must end in FAILED, not stay RUNNING."""
 
     class BrokenExporter(CsvExporter):
-        def render(self, expenses):
+        def render(self, expenses, group_id=None, period=None):
             raise ValueError("bad row in month")
 
     r.worker._exporters["csv"] = BrokenExporter()

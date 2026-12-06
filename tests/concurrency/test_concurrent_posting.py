@@ -67,7 +67,7 @@ def test_report_snapshot_while_posting(sqlite_trip):
     c = sqlite_trip.c
     job = c.reports.request(sqlite_trip.group_id, sqlite_trip.ali, "2026-11", "csv")
     assert hammer(sqlite_trip, threads=5, per_thread=20) == []
-    c.reports.last_future.result(timeout=10)
+    c.worker.wait(job.id, timeout=10)
     assert c.reports.status(job.id, sqlite_trip.ali).status.value == "done"
 
 

@@ -1,0 +1,40 @@
+************* Module hisaab.bootstrap
+hisaab/bootstrap.py:53:0: R0902: Too many instance attributes (10/7) (too-many-instance-attributes)
+hisaab/bootstrap.py:82:0: R0913: Too many arguments (6/5) (too-many-arguments)
+hisaab/bootstrap.py:82:0: R0917: Too many positional arguments (6/5) (too-many-positional-arguments)
+************* Module hisaab.splitting.strategies
+hisaab/splitting/strategies.py:28:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+hisaab/splitting/strategies.py:55:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+hisaab/splitting/strategies.py:62:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+hisaab/splitting/strategies.py:81:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+hisaab/splitting/strategies.py:109:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+************* Module hisaab.api.app
+hisaab/api/app.py:26:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+************* Module hisaab.expenses.service
+hisaab/expenses/service.py:35:0: R0902: Too many instance attributes (10/7) (too-many-instance-attributes)
+hisaab/expenses/service.py:52:4: R0913: Too many arguments (6/5) (too-many-arguments)
+hisaab/expenses/service.py:52:4: R0917: Too many positional arguments (6/5) (too-many-positional-arguments)
+************* Module hisaab.expenses.builder
+hisaab/expenses/builder.py:23:0: R0902: Too many instance attributes (12/7) (too-many-instance-attributes)
+************* Module hisaab.events.bus
+hisaab/events/bus.py:22:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+************* Module hisaab.ledger.facade
+hisaab/ledger/facade.py:29:4: R0913: Too many arguments (7/5) (too-many-arguments)
+hisaab/ledger/facade.py:29:4: R0917: Too many positional arguments (7/5) (too-many-positional-arguments)
+************* Module hisaab.ledger.planner
+hisaab/ledger/planner.py:24:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+************* Module hisaab.reports.worker
+hisaab/reports/worker.py:26:0: R0902: Too many instance attributes (9/7) (too-many-instance-attributes)
+hisaab/reports/worker.py:28:4: R0913: Too many arguments (7/5) (too-many-arguments)
+hisaab/reports/worker.py:28:4: R0917: Too many positional arguments (7/5) (too-many-positional-arguments)
+************* Module hisaab.reports.exporters
+hisaab/reports/exporters.py:15:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+hisaab/reports/exporters.py:26:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+hisaab/reports/exporters.py:66:0: R0903: Too few public methods (1/2) (too-few-public-methods)
+************* Module hisaab.domain.models
+hisaab/domain/models.py:71:0: R0902: Too many instance attributes (13/7) (too-many-instance-attributes)
+hisaab/domain/models.py:127:0: R0902: Too many instance attributes (10/7) (too-many-instance-attributes)
+
+------------------------------------------------------------------
+Your code has been rated at 9.85/10 (previous run: 8.73/10, +1.12)
+

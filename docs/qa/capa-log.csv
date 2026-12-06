@@ -1,0 +1,21 @@
+id,source,corrective_action,preventive_action,owner,verification,status
+CAPA-01,DEF-01,Check membership before the idempotency lookup,C4 added to the PR review checklist,MA,test_idempotent_replay_still_requires_membership,Closed M2 (PR #28)
+CAPA-02,DEF-02,Worker catches every exception at its thread boundary and marks the job failed,Waiver W-01 limits broad catches to this one place,WT,test_unexpected_error_still_marks_job_failed,Closed M3 (repair)
+CAPA-03,DEF-03,BEGIN chosen from a fixed dictionary,C5 covers SQL keywords as well as values,AR,test_transaction_mode_is_whitelisted,Closed M3 (repair)
+CAPA-04,DEF-04,Membership protocol moved to users/membership.py,Architecture test fails on the old import,MA,test_package_does_not_import_expenses_service,Closed M3 (repair)
+CAPA-05,DEF-05,In-memory reads take the lock,R-01 moved every in-memory read and write behind InMemoryTable,"WT, AR",test_in_memory_user_lookup_is_safe_during_concurrent_adds,"Closed M3 (repair, R-01)"
+CAPA-06,SA-01,SettlementPlanner.plan split into helpers (CC 11 to 7),CI complexity gate: no function rated C or worse,AR,"test_planner.py, test_planner_properties.py","Closed M3 (repair, ci/quality-gates)"
+CAPA-07,DEF-06,Translate sqlite3 errors in nested transactions; UNIQUE on idempotency key becomes ConflictError,Fault-injection tests in tests/faults,AR,tests/faults/test_idempotency_conflict.py,Closed M3
+CAPA-08,DEF-07,ReportWorker.wait(job_id) replaces last_future,C10 in review checklist,WT,tests/unit/test_report_wait.py,Closed M3
+CAPA-09,DEF-08,App built by create_app(); uvicorn --factory,Subprocess import test,MA,tests/integration/test_app_factory.py,Closed M3
+CAPA-10,DEF-09,Failed ROLLBACK is logged and the connection discarded; original error kept,Fault-injection test,AR,tests/faults/test_rollback_failure.py,Closed M3
+CAPA-11,DEF-10,Database tracks and closes every thread's connection,Resource check in final audit,AR,tests/integration/test_connection_cleanup.py,Closed M3
+CAPA-12,NC-01,Tag m1-baseline created,Baseline checklist in BRANCHING.md,WT,git cat-file -p m1-baseline,Closed M2
+CAPA-13,NC-02,requirements-dev.lock; CI installs from it; README says Python 3.12+,Supplier control in SQAP 4.3,MA,CI test job installs the lock file,Closed M3
+CAPA-14,NC-03 to NC-07,develop re-created and protected; repair PRs; m2-baseline re-tagged; 26.3 removed,Protection: 1 approval and required check test; reviewer merges,"WT (settings), owners (fixes), MA (tag)",Repository settings; M3 PR list; metric M2.3,Closed M3
+CAPA-15,DEF-13,Load a month's shares in one query,Performance job in CI (non-blocking) tracks QR-07 and QR-08,AR,tests/integration/test_query_count.py,"Open: residual latency, see DEF-13"
+CAPA-16,DEF-14,GET /reports/{id}/file,README walkthrough repeated before each baseline (Val-5),WT,tests/integration/test_report_download_api.py,Closed M3
+CAPA-17,NC-08,"Complete the M2 inspection record (date, cross-team inspector, meeting length)",Inspection record template with required fields,MA,Inspection record in SE431 M3 report,Open: needs the meeting notes
+CAPA-18,NC-09,QR-09 matrix includes the download route,test_every_group_route_is_listed fails when a group route is missing,WT,tests/integration/test_api_security.py,Closed M3
+CAPA-19,NC-10,Defect log and CAPA log kept as CSV in docs/qa instead of GitHub Issues; SQAP 4.4 amended,GQM reads the CSV logs,AR,docs/qa/defect-log.csv,Closed M3 (SQAP deviation recorded)
+CAPA-20,DEF-15,Drop each job's future when the job ends; wait() returns at once for a finished job,"Review checklist C2 (resources) applied to refactorings too, not only new code",WT,tests/unit/test_report_wait.py,Closed M3

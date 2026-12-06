@@ -38,6 +38,8 @@ def spend(client, gid, payer, amount="300.00", **body):
 
 
 # --- QR-09: every group endpoint returns 403 for a non-member ---------------------
+# Keep this list in step with hisaab/api/routes: test_every_group_route_is_listed fails
+# if a new route that takes a group, expense or report id is missing here.
 GROUP_ENDPOINTS = [
     ("get", "/groups/{g}/members", None),
     ("post", "/groups/{g}/members", {"user_id": 1}),
@@ -53,12 +55,14 @@ GROUP_ENDPOINTS = [
     ("post", "/groups/{g}/settle-up", None),
     ("post", "/groups/{g}/reports", {"period": "2026-11", "format": "csv"}),
     ("get", "/reports/1", None),
+    ("get", "/reports/1/file", None),  # added at M3 with the download endpoint
 ]
 
 
 @pytest.mark.parametrize(("method", "path", "body"), GROUP_ENDPOINTS,
                          ids=[f"{m} {p}" for m, p, _ in GROUP_ENDPOINTS])
 def test_qr09_non_member_gets_403(client, flat, method, path, body):
+    """TC-BB-50: an outsider gets 403 on every group endpoint (14 at M3)."""
     gid, (ali, *_rest) = flat
     spend(client, gid, ali)
     client.post(f"/groups/{gid}/reports", json={"period": "2026-11"}, headers=h(ali))
@@ -68,6 +72,21 @@ def test_qr09_non_member_gets_403(client, flat, method, path, body):
         kwargs["json"] = body
     r = getattr(client, method)(path.format(g=gid), **kwargs)
     assert r.status_code == 403, r.text
+
+
+def test_every_group_route_is_listed():
+    """Every route that takes a group, expense or report id is in GROUP_ENDPOINTS."""
+    def norm(path):
+        for name in ("{group_id}", "{g}"):
+            path = path.replace(name, "{group}")
+        for name in ("{expense_id}", "{job_id}", "{user_id}", "/1", "/2"):
+            path = path.replace(name, "/{id}" if name.startswith("/") else "{id}")
+        return path
+
+    paths = create_app(container=None).openapi()["paths"]
+    routes = {(m.upper(), norm(p)) for p, ops in paths.items() for m in ops
+              if any(k in p for k in ("{group_id}", "{expense_id}", "{job_id}"))}
+    assert routes == {(m.upper(), norm(p)) for m, p, _ in GROUP_ENDPOINTS}
 
 
 # --- QR-10 and QR-16: error bodies -------------------------------------------------

@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import re
-from concurrent.futures import Future
 
 from hisaab.domain.clock import Clock
-from hisaab.domain.errors import ReportJobNotFoundError, ValidationError
+from hisaab.domain.errors import ReportJobNotFoundError, ReportNotReadyError, ValidationError
 from hisaab.domain.models import JobStatus, ReportJob
 from hisaab.reports.repository import ReportJobRepository
 from hisaab.reports.worker import ReportWorker
@@ -16,6 +15,7 @@ PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 class ReportService:
+    """Accepts report requests and answers status queries (FR-14)."""
     def __init__(
         self,
         jobs: ReportJobRepository,
@@ -29,9 +29,9 @@ class ReportService:
         self._membership = membership
         self._clock = clock
         self._formats = formats
-        self.last_future: Future[None] | None = None
 
     def request(self, group_id: int, actor_id: int, period: str, fmt: str) -> ReportJob:
+        """Validate the request, store a pending job and hand it to the worker."""
         self._membership.require_member(group_id, actor_id)
         if not PERIOD_RE.match(period or ""):
             raise ValidationError("period", "must be YYYY-MM")
@@ -48,12 +48,20 @@ class ReportService:
                 created_at=self._clock.now(),
             )
         )
-        self.last_future = self._worker.submit(job)
+        self._worker.submit(job)
         return job
 
     def status(self, job_id: int, actor_id: int) -> ReportJob:
+        """The job's current state, for members of its group only."""
         job = self._jobs.get(job_id)
         if job is None:
             raise ReportJobNotFoundError(f"report job {job_id} not found")
         self._membership.require_member(job.group_id, actor_id)
+        return job
+
+    def download(self, job_id: int, actor_id: int) -> ReportJob:
+        """The finished job, whose file_path the caller may read; members only."""
+        job = self.status(job_id, actor_id)
+        if job.status is not JobStatus.DONE or job.file_path is None:
+            raise ReportNotReadyError(f"report job {job_id} is {job.status.value}")
         return job

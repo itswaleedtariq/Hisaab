@@ -1,0 +1,59 @@
+# Source: hisaab tree 361826ea9af1, tests tree c81ce1b1c64a (check: git rev-parse HEAD:hisaab)
+# Machine: Linux x86_64, 2 cores, Python 3.12.3, packages from requirements-dev.lock
+# Command: pytest --cov=hisaab --cov-branch --cov-report=term-missing --junitxml=junit.xml
+
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                             Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------------
+hisaab/__init__.py                   0      0      0      0   100%
+hisaab/api/__init__.py               0      0      0      0   100%
+hisaab/api/app.py                   47      0      4      0   100%
+hisaab/api/errors.py                34      3      8      1    90%   39, 71-72
+hisaab/api/routes/__init__.py        0      0      0      0   100%
+hisaab/api/routes/deps.py           10      0      0      0   100%
+hisaab/api/routes/expenses.py       21      0      0      0   100%
+hisaab/api/routes/groups.py         20      0      0      0   100%
+hisaab/api/routes/ledger.py         18      0      0      0   100%
+hisaab/api/routes/reports.py        20      0      0      0   100%
+hisaab/api/routes/users.py          13      1      0      0    92%   22
+hisaab/api/schemas.py               81      0      0      0   100%
+hisaab/bootstrap.py                 65      0      2      0   100%
+hisaab/domain/__init__.py            0      0      0      0   100%
+hisaab/domain/clock.py              14      0      0      0   100%
+hisaab/domain/errors.py             31      0      0      0   100%
+hisaab/domain/models.py             90      1      0      0    99%   90
+hisaab/domain/money.py              55      0     16      0   100%
+hisaab/domain/uow.py                 8      0      0      0   100%
+hisaab/events/__init__.py            0      0      0      0   100%
+hisaab/events/bus.py                23      0      2      0   100%
+hisaab/events/events.py             13      0      0      0   100%
+hisaab/expenses/__init__.py          0      0      0      0   100%
+hisaab/expenses/builder.py          77      0     14      0   100%
+hisaab/expenses/repository.py       22      0      0      0   100%
+hisaab/expenses/service.py         104      0     18      0   100%
+hisaab/ledger/__init__.py            0      0      0      0   100%
+hisaab/ledger/facade.py             67      0     14      0   100%
+hisaab/ledger/locks.py              40      0      8      0   100%
+hisaab/ledger/planner.py            33      0      8      0   100%
+hisaab/ledger/repository.py         36      0      4      0   100%
+hisaab/ledger/service.py            37      0      2      0   100%
+hisaab/persistence/__init__.py       0      0      0      0   100%
+hisaab/persistence/memory.py        15      0      0      0   100%
+hisaab/persistence/sqlite.py       249      7     26      2    97%   75-76, 101-102, 125->exit, 156-157, 204
+hisaab/persistence/table.py         31      0      0      0   100%
+hisaab/reports/__init__.py           0      0      0      0   100%
+hisaab/reports/exporters.py         59      0     14      0   100%
+hisaab/reports/repository.py        14      0      0      0   100%
+hisaab/reports/service.py           36      0      8      0   100%
+hisaab/reports/worker.py            67      0      4      0   100%
+hisaab/splitting/__init__.py         0      0      0      0   100%
+hisaab/splitting/factory.py         41      0      4      0   100%
+hisaab/splitting/strategies.py      75      0     32      0   100%
+hisaab/users/__init__.py             0      0      0      0   100%
+hisaab/users/membership.py           4      0      0      0   100%
+hisaab/users/repository.py          50      0      6      1    98%   91->exit
+hisaab/users/service.py             94      0     28      0   100%
+----------------------------------------------------------------------------
+TOTAL                             1714     12    222      4    99%
+================ 297 passed, 3 deselected, 1 warning in 39.84s =================
