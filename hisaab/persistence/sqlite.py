@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 import threading
+from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import date, datetime
@@ -250,6 +251,21 @@ class SqliteGroupRepository(GroupRepository):
 
 
 # --- Expenses ----------------------------------------------------------------
+_EXPENSES_OF_GROUP = "SELECT * FROM expenses WHERE group_id = ? ORDER BY id"
+_EXPENSES_OF_MONTH = (
+    "SELECT * FROM expenses WHERE group_id = ? AND substr(spent_on, 1, 7) = ? ORDER BY id"
+)
+_SHARES_OF_GROUP = (
+    "SELECT s.expense_id, s.user_id, s.amount_paisa FROM expense_shares s "
+    "JOIN expenses e ON e.id = s.expense_id WHERE e.group_id = ? ORDER BY s.rowid"
+)
+_SHARES_OF_MONTH = (
+    "SELECT s.expense_id, s.user_id, s.amount_paisa FROM expense_shares s "
+    "JOIN expenses e ON e.id = s.expense_id "
+    "WHERE e.group_id = ? AND substr(e.spent_on, 1, 7) = ? ORDER BY s.rowid"
+)
+
+
 class SqliteExpenseRepository(ExpenseRepository):
     def __init__(self, db: Database) -> None:
         self._db = db
@@ -302,31 +318,34 @@ class SqliteExpenseRepository(ExpenseRepository):
             conn.execute("UPDATE expenses SET status = ? WHERE id = ?", (status.value, expense_id))
 
     def list_for_group(self, group_id: int, period: str | None = None) -> list[Expense]:
+        """All of a group's expenses (optionally one month) in two queries, not one per
+        expense (DEF-13): the expenses, then every share of those expenses at once."""
         if period:
-            rows = self._db.query(
-                "SELECT * FROM expenses WHERE group_id = ? AND substr(spent_on, 1, 7) = ? "
-                "ORDER BY id",
-                (group_id, period),
-            )
+            rows = self._db.query(_EXPENSES_OF_MONTH, (group_id, period))
+            share_rows = self._db.query(_SHARES_OF_MONTH, (group_id, period))
         else:
-            rows = self._db.query(
-                "SELECT * FROM expenses WHERE group_id = ? ORDER BY id", (group_id,)
-            )
-        return [self._load(r) for r in rows]
+            rows = self._db.query(_EXPENSES_OF_GROUP, (group_id,))
+            share_rows = self._db.query(_SHARES_OF_GROUP, (group_id,))
+        shares: dict[int, list[Share]] = defaultdict(list)
+        for s in share_rows:
+            shares[s["expense_id"]].append(Share(s["user_id"], Money(s["amount_paisa"])))
+        return [self._load(r, tuple(shares[r["id"]])) for r in rows]
 
-    def _load(self, r: sqlite3.Row) -> Expense:
-        shares = self._db.query(
-            "SELECT user_id, amount_paisa FROM expense_shares WHERE expense_id = ? "
-            "ORDER BY rowid",
-            (r["id"],),
-        )
+    def _load(self, r: sqlite3.Row, shares: tuple[Share, ...] | None = None) -> Expense:
+        if shares is None:
+            rows = self._db.query(
+                "SELECT user_id, amount_paisa FROM expense_shares WHERE expense_id = ? "
+                "ORDER BY rowid",
+                (r["id"],),
+            )
+            shares = tuple(Share(s["user_id"], Money(s["amount_paisa"])) for s in rows)
         return Expense(
             id=r["id"],
             group_id=r["group_id"],
             payer_id=r["payer_id"],
             amount=Money(r["amount_paisa"]),
             split_type=SplitType(r["split_type"]),
-            shares=tuple(Share(s["user_id"], Money(s["amount_paisa"])) for s in shares),
+            shares=shares,
             spent_on=date.fromisoformat(r["spent_on"]),
             created_by=r["created_by"],
             created_at=_dt(r["created_at"]),  # type: ignore[arg-type]
