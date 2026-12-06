@@ -1,0 +1,16 @@
+# Source: hisaab tree 361826ea9af1, tests tree c81ce1b1c64a (check: git rev-parse HEAD:hisaab)
+# Machine: Linux x86_64, 2 cores, Python 3.12.3, packages from requirements-dev.lock
+# Command: QR02_SEQUENCES=1000 pytest --hypothesis-show-statistics tests/integration/test_ledger_invariant_property.py
+
+.                                                                        [100%]
+============================ Hypothesis Statistics =============================
+tests/integration/test_ledger_invariant_property.py::test_qr02_balances_always_sum_to_zero:
+
+  - during generate phase (1.66 seconds):
+    - Typical runtimes: ~ 0-2 ms, of which ~ 0-1 ms in data generation
+    - 1000 passing, 0 failing, and 85 invalid test cases
+
+  - Stopped because settings.max_examples=1000
+
+
+1 passed in 1.72s
