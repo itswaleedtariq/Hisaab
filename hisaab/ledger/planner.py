@@ -22,7 +22,9 @@ _Heap = list[tuple[int, int]]
 
 
 class SettlementPlanner:
+    """Plans at most n-1 transfers that bring every balance to zero (FR-11)."""
     def plan(self, balances: dict[int, Money]) -> list[Transfer]:
+        """Match the largest debtor with the largest creditor until all are settled."""
         _require_zero_sum(balances)
         creditors = _max_heap({u: b.paisa for u, b in balances.items() if b.paisa > 0})
         debtors = _max_heap({u: -b.paisa for u, b in balances.items() if b.paisa < 0})

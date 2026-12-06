@@ -11,6 +11,7 @@ from hisaab.persistence.table import InMemoryTable
 
 
 class UserRepository(ABC):
+    """Storage for users."""
     @abstractmethod
     def add(self, name: str, email: str, created_at: datetime) -> User:
         """Store a new user. Raises DuplicateEmailError if the email is taken."""
@@ -23,6 +24,7 @@ class UserRepository(ABC):
 
 
 class GroupRepository(ABC):
+    """Storage for groups and their members."""
     @abstractmethod
     def add(self, name: str, admin_id: int, created_at: datetime) -> Group: ...
 
@@ -44,6 +46,7 @@ class GroupRepository(ABC):
 
 
 class InMemoryUserRepository(UserRepository):
+    """User storage for unit tests."""
     def __init__(self) -> None:
         self._table: InMemoryTable[User] = InMemoryTable()
 
@@ -62,6 +65,7 @@ class InMemoryUserRepository(UserRepository):
 
 
 class InMemoryGroupRepository(GroupRepository):
+    """Group storage for unit tests."""
     def __init__(self) -> None:
         self._table: InMemoryTable[Group] = InMemoryTable()
         self._members: dict[int, list[int]] = {}  # guarded by the table's lock

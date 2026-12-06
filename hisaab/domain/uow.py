@@ -12,6 +12,7 @@ from contextlib import AbstractContextManager
 
 
 class UnitOfWork(ABC):
+    """Group lock plus database transaction, the only way to change a group."""
     @abstractmethod
     def for_group(self, group_id: int) -> AbstractContextManager[None]:
         """Serialise writes to one group and make them atomic."""

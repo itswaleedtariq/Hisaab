@@ -58,6 +58,11 @@ ignore = []
 [tool.pylint.main]
 py-version = "3.12"
 
+[tool.pylint.basic]
+# SA-04 (M2 triage): functions shorter than 6 lines (accessors, one-line repository
+# methods, routes) are exempt from docstrings; every public class must have one.
+docstring-min-length = 6
+
 [tool.pylint.format]
 max-line-length = 100
 

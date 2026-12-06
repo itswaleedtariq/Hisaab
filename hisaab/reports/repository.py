@@ -9,6 +9,7 @@ from hisaab.persistence.table import InMemoryTable
 
 
 class ReportJobRepository(ABC):
+    """Storage for report jobs."""
     @abstractmethod
     def add(self, job: ReportJob) -> ReportJob: ...
 
@@ -20,6 +21,7 @@ class ReportJobRepository(ABC):
 
 
 class InMemoryReportJobRepository(ReportJobRepository):
+    """Report job storage for unit tests."""
     def __init__(self) -> None:
         self._table: InMemoryTable[ReportJob] = InMemoryTable()
 

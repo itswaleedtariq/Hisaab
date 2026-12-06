@@ -19,31 +19,37 @@ class _Strict(BaseModel):
 
 
 class RegisterUserIn(_Strict):
+    """Body of POST /users."""
     name: Name
     email: Annotated[str, StringConstraints(min_length=3, max_length=254)]
 
 
 class UserOut(BaseModel):
+    """A user as returned by the API."""
     id: int
     name: str
     email: str
 
 
 class CreateGroupIn(_Strict):
+    """Body of POST /groups."""
     name: Name
 
 
 class GroupOut(BaseModel):
+    """A group as returned by the API."""
     id: int
     name: str
     admin_id: int
 
 
 class AddMemberIn(_Strict):
+    """Body of POST /groups/{id}/members."""
     user_id: int = Field(ge=1)
 
 
 class ExpenseIn(_Strict):
+    """Body of POST /groups/{id}/expenses; amounts are strings in rupees."""
     payer_id: int = Field(ge=1)
     amount: RupeeAmount
     split_type: str
@@ -56,6 +62,7 @@ class ExpenseIn(_Strict):
     description: Annotated[str, StringConstraints(max_length=200)] | None = None
 
     def split_params(self) -> dict:
+        """Only the parameters given for the chosen split type."""
         return {
             k: v
             for k, v in (
@@ -68,11 +75,13 @@ class ExpenseIn(_Strict):
 
 
 class ShareOut(BaseModel):
+    """One participant's share of an expense."""
     user_id: int
     amount: str
 
 
 class ExpenseOut(BaseModel):
+    """An expense with its shares, amounts as rupee strings."""
     id: int
     group_id: int
     payer_id: int
@@ -86,6 +95,7 @@ class ExpenseOut(BaseModel):
 
     @classmethod
     def of(cls, e: Expense) -> ExpenseOut:
+        """Convert a domain Expense to its API form."""
         return cls(
             id=e.id,  # type: ignore[arg-type]
             group_id=e.group_id,
@@ -101,11 +111,13 @@ class ExpenseOut(BaseModel):
 
 
 class BalanceOut(BaseModel):
+    """One member's balance; positive means the group owes them."""
     user_id: int
     balance: str
 
 
 class TransferOut(BaseModel):
+    """A suggested or recorded payment between two members."""
     from_user_id: int
     to_user_id: int
     amount: str
@@ -118,17 +130,20 @@ class TransferOut(BaseModel):
 
 
 class PaymentIn(_Strict):
+    """Body of POST /groups/{id}/settlements."""
     from_user_id: int = Field(ge=1)
     to_user_id: int = Field(ge=1)
     amount: RupeeAmount
 
 
 class ReportIn(_Strict):
+    """Body of POST /groups/{id}/reports."""
     period: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}$")]
     format: str = "csv"
 
 
 class ReportJobOut(BaseModel):
+    """A report job and its current status."""
     id: int
     group_id: int
     period: str

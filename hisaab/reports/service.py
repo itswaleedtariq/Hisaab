@@ -15,6 +15,7 @@ PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 class ReportService:
+    """Accepts report requests and answers status queries (FR-14)."""
     def __init__(
         self,
         jobs: ReportJobRepository,
@@ -30,6 +31,7 @@ class ReportService:
         self._formats = formats
 
     def request(self, group_id: int, actor_id: int, period: str, fmt: str) -> ReportJob:
+        """Validate the request, store a pending job and hand it to the worker."""
         self._membership.require_member(group_id, actor_id)
         if not PERIOD_RE.match(period or ""):
             raise ValidationError("period", "must be YYYY-MM")
@@ -50,6 +52,7 @@ class ReportService:
         return job
 
     def status(self, job_id: int, actor_id: int) -> ReportJob:
+        """The job's current state, for members of its group only."""
         job = self._jobs.get(job_id)
         if job is None:
             raise ReportJobNotFoundError(f"report job {job_id} not found")
