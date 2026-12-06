@@ -39,7 +39,7 @@ def add_expense(r, spent_on=date(2026, 11, 3), description=None):
 
 def run(r, actor, period="2026-11", fmt="csv"):
     job = r.reports.request(r.group_id, actor, period, fmt)
-    r.reports.last_future.result(timeout=5)
+    r.worker.wait(job.id, timeout=5)
     return job, r.reports.status(job.id, actor)
 
 

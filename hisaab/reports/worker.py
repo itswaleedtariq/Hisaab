@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
@@ -40,9 +41,21 @@ class ReportWorker:
         self._clock = clock
         self._output_dir = output_dir
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="report")
+        self._futures: dict[int, Future[None]] = {}
+        self._futures_guard = threading.Lock()
 
     def submit(self, job: ReportJob) -> Future[None]:
-        return self._pool.submit(self._run, job)
+        future = self._pool.submit(self._run, job)
+        with self._futures_guard:
+            self._futures[job.id] = future  # type: ignore[index]
+        return future
+
+    def wait(self, job_id: int, timeout: float | None = None) -> None:
+        """Block until the given job has finished (done or failed). R-03 replaced the
+        service's last_future attribute, which concurrent requests overwrote (DEF-07)."""
+        with self._futures_guard:
+            future = self._futures[job_id]
+        future.result(timeout=timeout)
 
     def shutdown(self, wait: bool = True) -> None:
         self._pool.shutdown(wait=wait)

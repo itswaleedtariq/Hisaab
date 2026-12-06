@@ -85,7 +85,7 @@ def test_report_endpoint_runs_job(client, flat):
     spend(client, gid, ali)
     job = client.post(f"/groups/{gid}/reports", json={"period": "2026-11"}, headers=h(ali))
     assert job.status_code == 202
-    client.app.state.container.reports.last_future.result(timeout=5)
+    client.app.state.container.worker.wait(job.json()["id"], timeout=5)
     status = client.get(f"/reports/{job.json()['id']}", headers=h(ali)).json()
     assert status["status"] == "done"
 

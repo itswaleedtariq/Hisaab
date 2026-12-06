@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from concurrent.futures import Future
 
 from hisaab.domain.clock import Clock
 from hisaab.domain.errors import ReportJobNotFoundError, ValidationError
@@ -29,7 +28,6 @@ class ReportService:
         self._membership = membership
         self._clock = clock
         self._formats = formats
-        self.last_future: Future[None] | None = None
 
     def request(self, group_id: int, actor_id: int, period: str, fmt: str) -> ReportJob:
         self._membership.require_member(group_id, actor_id)
@@ -48,7 +46,7 @@ class ReportService:
                 created_at=self._clock.now(),
             )
         )
-        self.last_future = self._worker.submit(job)
+        self._worker.submit(job)
         return job
 
     def status(self, job_id: int, actor_id: int) -> ReportJob:
