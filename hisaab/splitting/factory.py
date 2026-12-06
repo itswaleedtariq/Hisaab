@@ -46,6 +46,7 @@ def _shares(params: Mapping[str, Any]) -> SplitStrategy:
 
 
 class SplitStrategyFactory:
+    """Registry-based Factory: split type name to SplitStrategy (QR-15)."""
     def __init__(self) -> None:
         self._creators: dict[str, Creator] = {}
 
@@ -56,6 +57,7 @@ class SplitStrategyFactory:
         return sorted(self._creators)
 
     def create(self, split_type: str, params: Mapping[str, Any] | None = None) -> SplitStrategy:
+        """A configured strategy for this split type, or InvalidSplitError."""
         creator = self._creators.get(split_type)
         if creator is None:
             raise InvalidSplitError(
@@ -65,6 +67,7 @@ class SplitStrategyFactory:
 
 
 def default_factory() -> SplitStrategyFactory:
+    """A factory with the four built-in split types registered."""
     factory = SplitStrategyFactory()
     factory.register("equal", lambda _params: EqualSplit())
     factory.register("exact", _exact)

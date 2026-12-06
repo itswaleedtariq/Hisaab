@@ -51,6 +51,7 @@ from hisaab.users.service import GroupService, UserService
 
 @dataclass
 class Container:
+    """Every service of one running Hisaab, as wired by the composition root."""
     users: UserService
     groups: GroupService
     expenses: ExpenseService
@@ -106,6 +107,7 @@ def _wire(
 
 
 def build_in_memory(clock: Clock | None = None, report_dir: Path | None = None) -> Container:
+    """Wire Hisaab on in-memory repositories (unit tests)."""
     locks = LockRegistry()
     repos = _Repos(
         InMemoryUserRepository(),
@@ -127,6 +129,7 @@ def build_sqlite(
     report_dir: Path | None = None,
     lock_timeout_s: float = DEFAULT_LOCK_TIMEOUT_S,
 ) -> Container:
+    """Wire Hisaab on a SQLite file (the API and integration tests)."""
     db = Database(db_path)
     locks = LockRegistry(timeout_s=lock_timeout_s)
     repos = _Repos(

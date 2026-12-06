@@ -26,6 +26,7 @@ def _payer_first(participants: list[int], payer_id: int) -> list[int]:
 
 
 class SplitStrategy(ABC):
+    """Strategy: one way of dividing a total among participants."""
     def split(self, total: Money, participants: list[int], payer_id: int) -> list[Share]:
         """Template method: common checks, then the strategy-specific weights."""
         if total.paisa <= 0:

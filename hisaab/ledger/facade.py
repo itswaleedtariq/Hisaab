@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 class SettlementFacade:
+    """Facade over balances, planning and payments (FR-10 to FR-12)."""
     def __init__(
         self,
         ledger: LedgerReader,

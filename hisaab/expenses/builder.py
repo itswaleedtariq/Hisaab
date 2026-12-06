@@ -21,6 +21,7 @@ MAX_FUTURE_DAYS = 1  # allow for time-zone differences, nothing more
 
 
 class ExpenseBuilder:
+    """Builder: assembles a valid, frozen Expense step by step (FR-04)."""
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
         self._group_id: int | None = None
@@ -54,6 +55,7 @@ class ExpenseBuilder:
     def split(
         self, split_type: SplitType, strategy: SplitStrategy, participants: list[int]
     ) -> ExpenseBuilder:
+        """Set the split type, its strategy and the participants."""
         self._split_type = split_type
         self._strategy = strategy
         self._participants = list(participants)
@@ -76,6 +78,7 @@ class ExpenseBuilder:
         return self
 
     def build(self) -> Expense:
+        """Check every invariant, run the split and return the frozen expense."""
         if self._group_id is None or self._payer_id is None or self._created_by is None:
             raise InvalidExpenseError("expense", "group, payer and creator are required")
         if self._amount is None:

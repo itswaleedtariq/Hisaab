@@ -48,6 +48,7 @@ class NewExpense:
 
 
 class ExpenseService:
+    """Records and voids expenses (FR-04, FR-09, FR-16)."""
     def __init__(
         self,
         expenses: ExpenseRepository,

@@ -15,6 +15,7 @@ from hisaab.persistence.table import InMemoryTable
 
 
 class LedgerReader(ABC):
+    """Read-only view of the ledger, for modules that must not write to it."""
     @abstractmethod
     def balances(self, group_id: int) -> dict[int, Money]:
         """Current balance per user who has any ledger entry in the group."""
@@ -24,6 +25,7 @@ class LedgerReader(ABC):
 
 
 class LedgerRepository(LedgerReader):
+    """The append-only ledger."""
     @abstractmethod
     def append(self, entries: list[LedgerEntry]) -> None:
         """Insert entries. Rows are never updated or deleted."""
@@ -33,6 +35,7 @@ class LedgerRepository(LedgerReader):
 
 
 class SettlementRepository(ABC):
+    """Storage for settlement payments."""
     @abstractmethod
     def add(self, settlement: Settlement) -> Settlement: ...
 
@@ -41,6 +44,7 @@ class SettlementRepository(ABC):
 
 
 class InMemoryLedgerRepository(LedgerRepository):
+    """Ledger storage for unit tests."""
     def __init__(self) -> None:
         self._table: InMemoryTable[LedgerEntry] = InMemoryTable()
 
@@ -61,6 +65,7 @@ class InMemoryLedgerRepository(LedgerRepository):
 
 
 class InMemorySettlementRepository(SettlementRepository):
+    """Settlement storage for unit tests."""
     def __init__(self) -> None:
         self._table: InMemoryTable[Settlement] = InMemoryTable()
 

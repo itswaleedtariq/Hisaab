@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class LedgerService:
+    """Observer: turns expense and settlement events into ledger entries."""
     def __init__(self, ledger: LedgerRepository, clock: Clock) -> None:
         self._ledger = ledger
         self._clock = clock
@@ -33,6 +34,7 @@ class LedgerService:
         bus.subscribe(SettlementRecorded, self.on_settlement_recorded)
 
     def on_expense_recorded(self, event: ExpenseRecorded) -> None:
+        """Payer gains the total, each participant owes their share (netted per user)."""
         expense = event.expense
         net: dict[int, int] = defaultdict(int)
         net[expense.payer_id] += expense.amount.paisa
@@ -54,6 +56,7 @@ class LedgerService:
         self._ledger.append(entries)
 
     def on_expense_voided(self, event: ExpenseVoided) -> None:
+        """Append the exact opposite of the expense's original entries."""
         expense = event.expense
         originals = [
             e
@@ -75,6 +78,7 @@ class LedgerService:
         self._ledger.append(reversals)
 
     def on_settlement_recorded(self, event: SettlementRecorded) -> None:
+        """The payer's debt falls and the receiver's credit falls by the amount."""
         s = event.settlement
         now = self._clock.now()
         self._ledger.append(

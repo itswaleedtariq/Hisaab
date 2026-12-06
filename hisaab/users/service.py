@@ -40,6 +40,7 @@ def _clean_name(field: str, value: str) -> str:
 
 
 class UserService:
+    """Registers users (FR-01)."""
     def __init__(self, users: UserRepository, clock: Clock) -> None:
         self._users = users
         self._clock = clock
@@ -64,6 +65,7 @@ class UserService:
 
 
 class GroupService:
+    """Creates groups and manages membership (FR-02, FR-03)."""
     def __init__(
         self,
         groups: GroupRepository,

@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 class ReportWorker:
+    """Runs report jobs on a thread pool; every job ends done or failed."""
     def __init__(
         self,
         jobs: ReportJobRepository,

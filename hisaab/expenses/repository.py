@@ -9,6 +9,7 @@ from hisaab.persistence.table import InMemoryTable
 
 
 class ExpenseRepository(ABC):
+    """Storage for expenses and their shares."""
     @abstractmethod
     def add(self, expense: Expense) -> Expense:
         """Store the expense and its shares; return it with its new id."""
@@ -28,6 +29,7 @@ class ExpenseRepository(ABC):
 
 
 class InMemoryExpenseRepository(ExpenseRepository):
+    """Expense storage for unit tests."""
     def __init__(self) -> None:
         self._table: InMemoryTable[Expense] = InMemoryTable()
 

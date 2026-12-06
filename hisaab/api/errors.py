@@ -52,6 +52,7 @@ def _body(exc: HisaabError, status: int) -> dict:
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    """Register the two handlers that turn every exception into a JSON response."""
     @app.exception_handler(HisaabError)
     async def _hisaab_error(request: Request, exc: HisaabError) -> JSONResponse:
         status = status_for(exc)

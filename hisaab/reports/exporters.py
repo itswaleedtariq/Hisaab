@@ -24,6 +24,7 @@ class ReportExporter(ABC):
 
 
 class CsvExporter(ReportExporter):
+    """One CSV row per expense (FR-15), safe against formula injection."""
     extension = "csv"
     HEADER = [
         "expense_id",
@@ -40,6 +41,7 @@ class CsvExporter(ReportExporter):
     def render(
         self, expenses: list[Expense], group_id: int | None = None, period: str | None = None
     ) -> str:
+        """Return the report text for these expenses."""
         buffer = io.StringIO()
         writer = csv.writer(buffer, lineterminator="\n")
         writer.writerow(self.HEADER)
@@ -69,6 +71,7 @@ class HtmlStatementExporter(ReportExporter):
     def render(
         self, expenses: list[Expense], group_id: int | None = None, period: str | None = None
     ) -> str:
+        """Return the report text for these expenses."""
         active = [e for e in expenses if e.status is ExpenseStatus.ACTIVE]
         paid: dict[int, int] = defaultdict(int)
         owed: dict[int, int] = defaultdict(int)

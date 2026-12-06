@@ -30,6 +30,7 @@ class _RequestIdFilter(logging.Filter):
 
 
 def configure_logging(level: int = logging.INFO) -> None:
+    """Log to stderr with the request id on every line."""
     handler = logging.StreamHandler()
     handler.addFilter(_RequestIdFilter())
     handler.setFormatter(
@@ -41,6 +42,7 @@ def configure_logging(level: int = logging.INFO) -> None:
 
 
 def create_app(container: Container | None = None) -> FastAPI:
+    """Build the FastAPI app; with no container, SQLite is opened when the server starts."""
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         if getattr(fastapi_app.state, "container", None) is None:
@@ -70,5 +72,3 @@ def create_app(container: Container | None = None) -> FastAPI:
     for module in (users, groups, expenses, ledger, reports):
         application.include_router(module.router)
     return application
-
-

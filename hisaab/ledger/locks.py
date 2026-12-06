@@ -23,6 +23,7 @@ DEFAULT_LOCK_TIMEOUT_S = 5.0
 
 
 class LockRegistry:
+    """One lock per group, with a timeout and a one-group-per-thread rule."""
     def __init__(self, timeout_s: float = DEFAULT_LOCK_TIMEOUT_S) -> None:
         self._timeout_s = timeout_s
         self._locks: dict[int, threading.Lock] = {}
@@ -42,6 +43,7 @@ class LockRegistry:
 
     @contextmanager
     def hold(self, group_id: int) -> Iterator[None]:
+        """Hold the group's lock for the duration of the with-block."""
         current = self.held_group()
         if current == group_id:  # re-entry by the same thread for the same group
             yield

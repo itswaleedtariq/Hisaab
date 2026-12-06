@@ -27,6 +27,7 @@ class EventPublisher(ABC):
 
 
 class EventBus(EventPublisher):
+    """In-process Observer: handlers run synchronously in the publisher's transaction."""
     def __init__(self) -> None:
         self._handlers: dict[type, list[Handler]] = defaultdict(list)
         self._guard = threading.Lock()
@@ -36,6 +37,7 @@ class EventBus(EventPublisher):
             self._handlers[event_type].append(handler)
 
     def publish(self, event: object) -> None:
+        """Call every handler subscribed to this event's type, in order."""
         with self._guard:
             handlers = list(self._handlers.get(type(event), ()))
         for handler in handlers:
