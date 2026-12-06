@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from hisaab.domain.clock import Clock
-from hisaab.domain.errors import ReportJobNotFoundError, ValidationError
+from hisaab.domain.errors import ReportJobNotFoundError, ReportNotReadyError, ValidationError
 from hisaab.domain.models import JobStatus, ReportJob
 from hisaab.reports.repository import ReportJobRepository
 from hisaab.reports.worker import ReportWorker
@@ -57,4 +57,11 @@ class ReportService:
         if job is None:
             raise ReportJobNotFoundError(f"report job {job_id} not found")
         self._membership.require_member(job.group_id, actor_id)
+        return job
+
+    def download(self, job_id: int, actor_id: int) -> ReportJob:
+        """The finished job, whose file_path the caller may read; members only."""
+        job = self.status(job_id, actor_id)
+        if job.status is not JobStatus.DONE or job.file_path is None:
+            raise ReportNotReadyError(f"report job {job_id} is {job.status.value}")
         return job

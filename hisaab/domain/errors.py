@@ -102,6 +102,10 @@ class ExpenseAlreadyVoidedError(ConflictError):
     """The expense was voided before."""
 
 
+class ReportNotReadyError(ConflictError):
+    """The report job has not finished, or it failed; there is no file to download."""
+
+
 # --- 503 -------------------------------------------------------------------
 class ConcurrencyError(HisaabError):
     """The request could not get its turn (HTTP 503)."""
