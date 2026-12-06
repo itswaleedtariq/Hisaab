@@ -35,7 +35,7 @@ from hisaab.persistence.sqlite import (
     SqliteUnitOfWork,
     SqliteUserRepository,
 )
-from hisaab.reports.exporters import CsvExporter
+from hisaab.reports.exporters import CsvExporter, HtmlStatementExporter
 from hisaab.reports.repository import InMemoryReportJobRepository, ReportJobRepository
 from hisaab.reports.service import ReportService
 from hisaab.reports.worker import ReportWorker
@@ -96,9 +96,10 @@ def _wire(
         repos.ledger, SettlementPlanner(), repos.settlements, bus, groups, uow, clock
     )
     worker = ReportWorker(
-        repos.jobs, repos.expenses, {"csv": CsvExporter()}, uow, clock, report_dir
+        repos.jobs, repos.expenses, {"csv": CsvExporter(), "html": HtmlStatementExporter()},
+        uow, clock, report_dir,
     )
-    reports = ReportService(repos.jobs, worker, groups, clock)
+    reports = ReportService(repos.jobs, worker, groups, clock, formats=("csv", "html"))
     return Container(
         users, groups, expenses, settlement, reports, worker, repos.ledger, bus, locks, database
     )
