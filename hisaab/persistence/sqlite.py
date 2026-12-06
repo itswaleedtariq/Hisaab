@@ -19,7 +19,7 @@ from datetime import date, datetime
 from importlib import resources
 from pathlib import Path
 
-from hisaab.domain.errors import DuplicateEmailError, PersistenceError
+from hisaab.domain.errors import ConflictError, DuplicateEmailError, PersistenceError
 from hisaab.domain.models import (
     Expense,
     ExpenseStatus,
@@ -79,6 +79,8 @@ class Database:
             self._local.depth += 1
             try:
                 yield conn
+            except sqlite3.Error as exc:  # translate here too, not only at the outer level (DEF-06)
+                raise PersistenceError("database write failed") from exc
             finally:
                 self._local.depth -= 1
             return
@@ -141,6 +143,11 @@ class SqliteUnitOfWork(UnitOfWork):
     def read_snapshot(self) -> Iterator[None]:
         with self._db.transaction("DEFERRED"):
             yield
+
+
+def _unique_violation(exc: PersistenceError, column: str) -> bool:
+    cause = exc.__cause__
+    return isinstance(cause, sqlite3.IntegrityError) and column in str(cause)
 
 
 def _dt(value: str | None) -> datetime | None:
@@ -224,6 +231,14 @@ class SqliteExpenseRepository(ExpenseRepository):
         self._db = db
 
     def add(self, expense: Expense) -> Expense:
+        try:
+            return self._insert(expense)
+        except PersistenceError as exc:
+            if _unique_violation(exc, "expenses.idempotency_key"):
+                raise ConflictError("idempotency key already used") from exc
+            raise
+
+    def _insert(self, expense: Expense) -> Expense:
         with self._db.transaction() as conn:
             cur = conn.execute(
                 """INSERT INTO expenses (group_id, payer_id, amount_paisa, split_type, category,
