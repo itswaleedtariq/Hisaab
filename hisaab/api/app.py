@@ -1,4 +1,4 @@
-"""FastAPI application. Run with: uvicorn hisaab.api.app:app --reload
+"""FastAPI application. Run with: uvicorn --factory hisaab.api.app:create_app --reload
 
 Synchronous endpoints run on FastAPI's worker thread pool, so requests to the
 same group really do run concurrently; the services handle that (FR-13).
@@ -14,6 +14,7 @@ import os
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 
@@ -43,9 +44,11 @@ def create_app(container: Container | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         if getattr(fastapi_app.state, "container", None) is None:
-            fastapi_app.state.container = build_sqlite(
-                os.environ.get("HISAAB_DB", "data/hisaab.db")
-            )
+            # Built only when the server starts, never at import time (DEF-08).
+            configure_logging()
+            db_path = Path(os.environ.get("HISAAB_DB", "data/hisaab.db"))
+            db_path.parent.mkdir(parents=True, exist_ok=True)
+            fastapi_app.state.container = build_sqlite(db_path)
         yield
         fastapi_app.state.container.close()
 
@@ -69,10 +72,3 @@ def create_app(container: Container | None = None) -> FastAPI:
     return application
 
 
-def _default_app() -> FastAPI:
-    os.makedirs("data", exist_ok=True)
-    configure_logging()
-    return create_app()
-
-
-app = _default_app()

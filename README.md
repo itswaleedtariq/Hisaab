@@ -96,7 +96,7 @@ Coverage is printed in the terminal and saved to `coverage.xml`. CI runs the sam
 ## Running the API
 
 ```bash
-uvicorn hisaab.api.app:app --reload
+uvicorn --factory hisaab.api.app:create_app --reload
 ```
 
 Then open http://127.0.0.1:8000/docs. The database is created at `data/hisaab.db` (set `HISAAB_DB` to change it).
