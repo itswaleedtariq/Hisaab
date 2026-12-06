@@ -54,7 +54,7 @@ class ReportWorker:
             exporter = self._exporters[job.format]
             with self._uow.read_snapshot():
                 expenses = self._expenses.list_for_group(job.group_id, job.period)
-            content = exporter.render(expenses)
+            content = exporter.render(expenses, group_id=job.group_id, period=job.period)
             self._output_dir.mkdir(parents=True, exist_ok=True)
             name = f"group{job.group_id}_{job.period}_job{job.id}.{exporter.extension}"
             path = self._output_dir / name

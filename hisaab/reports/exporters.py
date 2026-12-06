@@ -1,19 +1,26 @@
-"""Report exporters (FR-15). HTML statements are planned for M3."""
+"""Report exporters: CSV export (FR-15) and the monthly HTML statement (FR-14)."""
 
 from __future__ import annotations
 
 import csv
+import html
 import io
 from abc import ABC, abstractmethod
+from collections import defaultdict
 
-from hisaab.domain.models import Expense
+from hisaab.domain.models import Expense, ExpenseStatus
+from hisaab.domain.money import Money
 
 
 class ReportExporter(ABC):
+    """Turns one month of a group's expenses into the text of a report file."""
+
     extension: str
 
     @abstractmethod
-    def render(self, expenses: list[Expense]) -> str: ...
+    def render(
+        self, expenses: list[Expense], group_id: int | None = None, period: str | None = None
+    ) -> str: ...
 
 
 class CsvExporter(ReportExporter):
@@ -30,7 +37,9 @@ class CsvExporter(ReportExporter):
         "shares",
     ]
 
-    def render(self, expenses: list[Expense]) -> str:
+    def render(
+        self, expenses: list[Expense], group_id: int | None = None, period: str | None = None
+    ) -> str:
         buffer = io.StringIO()
         writer = csv.writer(buffer, lineterminator="\n")
         writer.writerow(self.HEADER)
@@ -50,6 +59,65 @@ class CsvExporter(ReportExporter):
                 ]
             )
         return buffer.getvalue()
+
+
+class HtmlStatementExporter(ReportExporter):
+    """Monthly statement: every expense, then what each member paid, owes and nets."""
+
+    extension = "html"
+
+    def render(
+        self, expenses: list[Expense], group_id: int | None = None, period: str | None = None
+    ) -> str:
+        active = [e for e in expenses if e.status is ExpenseStatus.ACTIVE]
+        paid: dict[int, int] = defaultdict(int)
+        owed: dict[int, int] = defaultdict(int)
+        for e in active:
+            paid[e.payer_id] += e.amount.paisa
+            for share in e.shares:
+                owed[share.user_id] += share.amount.paisa
+        total = Money(sum(e.amount.paisa for e in active))
+        title = html.escape(f"Statement for group {group_id}, {period}")
+        parts = [
+            "<!DOCTYPE html>",
+            f"<html><head><meta charset=\"utf-8\"><title>{title}</title></head><body>",
+            f"<h1>{title}</h1>",
+            f"<p>Total spent: {total.to_rupees_str()} PKR</p>",
+        ]
+        if expenses:
+            parts += self._expense_table(expenses)
+        else:
+            parts.append("<p>No expenses in this period.</p>")
+        parts += self._summary_table(paid, owed)
+        parts.append("</body></html>")
+        return "\n".join(parts) + "\n"
+
+    @staticmethod
+    def _expense_table(expenses: list[Expense]) -> list[str]:
+        rows = ["<h2>Expenses</h2>", "<table>",
+                "<tr><th>Date</th><th>Paid by</th><th>Amount</th><th>Description</th>"
+                "<th>Status</th></tr>"]
+        for e in expenses:
+            rows.append(
+                f"<tr><td>{e.spent_on.isoformat()}</td><td>User {e.payer_id}</td>"
+                f"<td>{e.amount.to_rupees_str()}</td><td>{html.escape(e.description or '')}</td>"
+                f"<td>{e.status.value}</td></tr>"
+            )
+        rows.append("</table>")
+        return rows
+
+    @staticmethod
+    def _summary_table(paid: dict[int, int], owed: dict[int, int]) -> list[str]:
+        rows = ["<h2>Members</h2>", "<table>",
+                "<tr><th>Member</th><th>Paid</th><th>Share</th><th>Net</th></tr>"]
+        for uid in sorted(set(paid) | set(owed)):
+            net = Money(paid[uid] - owed[uid])
+            rows.append(
+                f"<tr><td>User {uid}</td><td>{Money(paid[uid]).to_rupees_str()}</td>"
+                f"<td>{Money(owed[uid]).to_rupees_str()}</td><td>{net.to_rupees_str()}</td></tr>"
+            )
+        rows.append("</table>")
+        return rows
 
 
 def _safe(text: str | None) -> str:
