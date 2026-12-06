@@ -1,0 +1,51 @@
+# Source: hisaab tree 361826ea9af1, tests tree c81ce1b1c64a (check: git rev-parse HEAD:hisaab)
+# Machine: Linux x86_64, 2 cores, Python 3.12.3, packages from requirements-dev.lock
+# Command: HYPOTHESIS_PROFILE=thorough pytest --hypothesis-show-statistics tests/contracts/test_split_contract.py tests/unit/test_split_strategies.py
+
+..............................................                           [100%]
+============================ Hypothesis Statistics =============================
+tests/contracts/test_split_contract.py::test_qr01_shares_always_sum_to_total[equal]:
+
+  - during generate phase (8.25 seconds):
+    - Typical runtimes: < 1ms, of which < 1ms in data generation
+    - 10000 passing, 0 failing, and 14 invalid test cases
+    - Events:
+      * 5.49%, Retried draw from integers(1, 10000).filter(not_yet_in_unique_list) to satisfy filter
+
+  - Stopped because settings.max_examples=10000
+
+
+tests/contracts/test_split_contract.py::test_qr01_shares_always_sum_to_total[exact]:
+
+  - during generate phase (13.66 seconds):
+    - Typical runtimes: ~ 0-1 ms, of which < 1ms in data generation
+    - 10000 passing, 0 failing, and 6 invalid test cases
+    - Events:
+      * 1.58%, Retried draw from integers(1, 10000).filter(not_yet_in_unique_list) to satisfy filter
+
+  - Stopped because settings.max_examples=10000
+
+
+tests/contracts/test_split_contract.py::test_qr01_shares_always_sum_to_total[percent]:
+
+  - during generate phase (14.61 seconds):
+    - Typical runtimes: ~ 0-1 ms, of which < 1ms in data generation
+    - 10000 passing, 0 failing, and 12 invalid test cases
+    - Events:
+      * 1.65%, Retried draw from integers(1, 10000).filter(not_yet_in_unique_list) to satisfy filter
+
+  - Stopped because settings.max_examples=10000
+
+
+tests/contracts/test_split_contract.py::test_qr01_shares_always_sum_to_total[shares]:
+
+  - during generate phase (14.62 seconds):
+    - Typical runtimes: ~ 0-1 ms, of which < 1ms in data generation
+    - 10000 passing, 0 failing, and 4 invalid test cases
+    - Events:
+      * 1.73%, Retried draw from integers(1, 10000).filter(not_yet_in_unique_list) to satisfy filter
+
+  - Stopped because settings.max_examples=10000
+
+
+46 passed in 51.26s

@@ -1,0 +1,3 @@
+# pip-audit 2.10.1, run on 6 Dec 2026 against requirements-dev.lock (supplier control, SQAP 4.3)
+# Command: pip-audit -r requirements-dev.lock
+No known vulnerabilities found

@@ -1,0 +1,24 @@
+# Source: hisaab tree 361826ea9af1, tests tree c81ce1b1c64a (check: git rev-parse HEAD:hisaab)
+# Machine: Linux x86_64, 2 cores, Python 3.12.3, packages from requirements-dev.lock
+# Command (20 times): pytest -q tests/concurrency tests/faults
+
+run 1: 14 passed, 1 warning in 2.69s
+run 2: 14 passed, 1 warning in 2.53s
+run 3: 14 passed, 1 warning in 2.42s
+run 4: 14 passed, 1 warning in 2.39s
+run 5: 14 passed, 1 warning in 2.50s
+run 6: 14 passed, 1 warning in 2.48s
+run 7: 14 passed, 1 warning in 2.71s
+run 8: 14 passed, 1 warning in 2.44s
+run 9: 14 passed, 1 warning in 2.86s
+run 10: 14 passed, 1 warning in 3.03s
+run 11: 14 passed, 1 warning in 2.68s
+run 12: 14 passed, 1 warning in 2.73s
+run 13: 14 passed, 1 warning in 2.26s
+run 14: 14 passed, 1 warning in 2.58s
+run 15: 14 passed, 1 warning in 2.56s
+run 16: 14 passed, 1 warning in 2.71s
+run 17: 14 passed, 1 warning in 2.35s
+run 18: 14 passed, 1 warning in 2.43s
+run 19: 14 passed, 1 warning in 2.65s
+run 20: 14 passed, 1 warning in 2.36s
