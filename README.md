@@ -55,10 +55,11 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-pip install -r requirements-dev.lock   # exact versions CI uses
-pip install -e . --no-deps
+pip install -r requirements-dev.lock -e .   # exact versions CI uses, plus Hisaab itself
 pytest
 ```
+
+That is five commands after cloning (QR-17). The lock file has wheels for Windows, macOS and Linux on Python 3.12 and 3.13.
 
 `pip install -e ".[dev]"` also works, but may pick newer tool versions than CI.
 
