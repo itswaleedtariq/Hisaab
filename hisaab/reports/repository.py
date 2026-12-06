@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import dataclasses
-import itertools
-import threading
 from abc import ABC, abstractmethod
 
 from hisaab.domain.models import ReportJob
+from hisaab.persistence.table import InMemoryTable
 
 
 class ReportJobRepository(ABC):
@@ -23,20 +21,13 @@ class ReportJobRepository(ABC):
 
 class InMemoryReportJobRepository(ReportJobRepository):
     def __init__(self) -> None:
-        self._rows: dict[int, ReportJob] = {}
-        self._ids = itertools.count(1)
-        self._lock = threading.Lock()
+        self._table: InMemoryTable[ReportJob] = InMemoryTable()
 
     def add(self, job: ReportJob) -> ReportJob:
-        with self._lock:
-            stored = dataclasses.replace(job, id=next(self._ids))
-            self._rows[stored.id] = stored  # type: ignore[index]
-            return stored
+        return self._table.insert(job)
 
     def get(self, job_id: int) -> ReportJob | None:
-        with self._lock:
-            return self._rows.get(job_id)
+        return self._table.get(job_id)
 
     def update(self, job: ReportJob) -> None:
-        with self._lock:
-            self._rows[job.id] = job  # type: ignore[index]
+        self._table.put(job)
