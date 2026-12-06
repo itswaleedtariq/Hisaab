@@ -51,6 +51,8 @@ class Database:
     def __init__(self, path: str | Path) -> None:
         self._path = str(path)
         self._local = threading.local()
+        self._opened: list[sqlite3.Connection] = []  # every thread's connection (DEF-10)
+        self._opened_guard = threading.Lock()
         self.migrate()
 
     # --- connections and transactions --------------------------------------
@@ -58,7 +60,11 @@ class Database:
         conn = getattr(self._local, "conn", None)
         if conn is None:
             try:
-                conn = sqlite3.connect(self._path, timeout=5.0, isolation_level=None)
+                # check_same_thread=False only so close() can close it from the shutting-down
+                # thread; during normal work each connection is still used by one thread only.
+                conn = sqlite3.connect(
+                    self._path, timeout=5.0, isolation_level=None, check_same_thread=False
+                )
                 conn.row_factory = sqlite3.Row
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.execute("PRAGMA foreign_keys=ON")
@@ -67,6 +73,8 @@ class Database:
                 raise PersistenceError("could not open the database") from exc
             self._local.conn = conn
             self._local.depth = 0
+            with self._opened_guard:
+                self._opened.append(conn)
         return conn
 
     @contextmanager
@@ -121,10 +129,13 @@ class Database:
             raise PersistenceError("database read failed") from exc
 
     def close(self) -> None:
-        conn = getattr(self._local, "conn", None)
-        if conn is not None:
-            conn.close()
-            self._local.conn = None
+        """Close the connections of all threads, not only the caller's (DEF-10)."""
+        with self._opened_guard:
+            opened, self._opened = self._opened, []
+        for conn in opened:
+            with suppress(sqlite3.Error):
+                conn.close()
+        self._local.conn = None
 
     # --- schema ----------------------------------------------------------
     def migrate(self) -> None:
