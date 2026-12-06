@@ -46,17 +46,37 @@ class ReportWorker:
         self._futures_guard = threading.Lock()
 
     def submit(self, job: ReportJob) -> Future[None]:
+        """Queue the job on the thread pool; the future is kept only until the job ends."""
         future = self._pool.submit(self._run, job)
         with self._futures_guard:
             self._futures[job.id] = future  # type: ignore[index]
+        # DEF-15: drop the future when the job ends, so a server that runs for months
+        # does not keep one entry per report it ever made.
+        future.add_done_callback(lambda _done, job_id=job.id: self._forget(job_id))
         return future
 
-    def wait(self, job_id: int, timeout: float | None = None) -> None:
-        """Block until the given job has finished (done or failed). R-03 replaced the
-        service's last_future attribute, which concurrent requests overwrote (DEF-07)."""
+    def in_flight(self) -> int:
+        """Number of submitted jobs that have not finished yet."""
         with self._futures_guard:
-            future = self._futures[job_id]
-        future.result(timeout=timeout)
+            return len(self._futures)
+
+    def wait(self, job_id: int, timeout: float | None = None) -> None:
+        """Block until the given job has finished (done or failed); return at once if it
+        already has. KeyError if this worker never ran the job. R-03 replaced the service's
+        last_future attribute, which concurrent requests overwrote (DEF-07)."""
+        with self._futures_guard:
+            future = self._futures.get(job_id)
+        if future is not None:
+            future.result(timeout=timeout)
+            self._forget(job_id)
+            return
+        job = self._jobs.get(job_id)
+        if job is None or job.status not in (JobStatus.DONE, JobStatus.FAILED):
+            raise KeyError(job_id)
+
+    def _forget(self, job_id: int | None) -> None:
+        with self._futures_guard:
+            self._futures.pop(job_id, None)  # type: ignore[arg-type]
 
     def shutdown(self, wait: bool = True) -> None:
         self._pool.shutdown(wait=wait)
