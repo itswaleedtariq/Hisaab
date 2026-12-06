@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import itertools
-import threading
 from abc import ABC, abstractmethod
 from datetime import datetime
 
 from hisaab.domain.errors import DuplicateEmailError
 from hisaab.domain.models import Group, User
+from hisaab.persistence.table import InMemoryTable
 
 
 class UserRepository(ABC):
@@ -46,56 +45,48 @@ class GroupRepository(ABC):
 
 class InMemoryUserRepository(UserRepository):
     def __init__(self) -> None:
-        self._users: dict[int, User] = {}
-        self._ids = itertools.count(1)
-        self._lock = threading.Lock()
+        self._table: InMemoryTable[User] = InMemoryTable()
 
     def add(self, name: str, email: str, created_at: datetime) -> User:
-        with self._lock:
-            if any(u.email == email for u in self._users.values()):
+        with self._table.lock:  # check and insert as one step
+            if self.find_by_email(email) is not None:
                 raise DuplicateEmailError(f"email {email} is already registered")
-            user = User(next(self._ids), name, email, created_at)
-            self._users[user.id] = user
-            return user
+            return self._table.insert(User(0, name, email, created_at))
 
     def get(self, user_id: int) -> User | None:
-        with self._lock:
-            return self._users.get(user_id)
+        return self._table.get(user_id)
 
     def find_by_email(self, email: str) -> User | None:
-        with self._lock:  # DEF-05: iterate only while no writer can change the dict
-            return next((u for u in self._users.values() if u.email == email), None)
+        return self._table.first(lambda u: u.email == email)
+
 
 
 class InMemoryGroupRepository(GroupRepository):
     def __init__(self) -> None:
-        self._groups: dict[int, Group] = {}
-        self._members: dict[int, list[int]] = {}
-        self._ids = itertools.count(1)
-        self._lock = threading.Lock()
+        self._table: InMemoryTable[Group] = InMemoryTable()
+        self._members: dict[int, list[int]] = {}  # guarded by the table's lock
 
     def add(self, name: str, admin_id: int, created_at: datetime) -> Group:
-        with self._lock:
-            group = Group(next(self._ids), name, admin_id, created_at)
-            self._groups[group.id] = group
+        with self._table.lock:
+            group = self._table.insert(Group(0, name, admin_id, created_at))
             self._members[group.id] = []
             return group
 
     def get(self, group_id: int) -> Group | None:
-        return self._groups.get(group_id)
+        return self._table.get(group_id)
 
     def add_member(self, group_id: int, user_id: int, joined_at: datetime) -> None:
-        with self._lock:
+        with self._table.lock:
             members = self._members.setdefault(group_id, [])
             if user_id not in members:
                 members.append(user_id)
 
     def remove_member(self, group_id: int, user_id: int) -> None:
-        with self._lock:
+        with self._table.lock:
             members = self._members.get(group_id, [])
             if user_id in members:
                 members.remove(user_id)
 
     def member_ids(self, group_id: int) -> list[int]:
-        with self._lock:
+        with self._table.lock:
             return list(self._members.get(group_id, []))
