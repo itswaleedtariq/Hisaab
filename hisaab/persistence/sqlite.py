@@ -14,7 +14,7 @@ import logging
 import sqlite3
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import date, datetime
 from importlib import resources
 from pathlib import Path
@@ -93,13 +93,26 @@ class Database:
             yield conn
             conn.execute("COMMIT")
         except sqlite3.Error as exc:
-            conn.execute("ROLLBACK")
+            self._rollback(conn)
             raise PersistenceError("database write failed") from exc
         except BaseException:
-            conn.execute("ROLLBACK")
+            self._rollback(conn)
             raise
         finally:
             self._local.depth = 0
+
+    def _rollback(self, conn: sqlite3.Connection) -> None:
+        """Roll back. If ROLLBACK fails too, log it and drop the connection, so the
+        error that caused the rollback is the one the caller sees (DEF-09)."""
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            logger.exception("rollback failed; discarding this thread's connection")
+            stale = getattr(self._local, "conn", None)
+            self._local.conn = None
+            if stale is not None:
+                with suppress(sqlite3.Error):
+                    stale.close()
 
     def query(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
         try:
