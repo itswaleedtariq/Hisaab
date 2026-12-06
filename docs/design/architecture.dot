@@ -1,0 +1,26 @@
+digraph G {
+  rankdir=TB; nodesep=0.35; ranksep=0.45; newrank=true;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#FFFFFF", color="#555555"];
+  edge [fontname="Helvetica", fontsize=8, color="#444444"];
+  subgraph cluster_api { label="API layer (hisaab/api)"; style="rounded,filled"; fillcolor="#EEF3FA"; color="#9DB3D1"; fontname="Helvetica-Bold"; fontsize=10;
+    routes [label="FastAPI routes\nusers, groups, expenses, ledger, reports"]; errors [label="errors.py\nHisaabError -> HTTP"]; schemas [label="schemas.py\nPydantic validation"]; }
+  subgraph cluster_svc { label="Module services"; style="rounded,filled"; fillcolor="#F3F8EE"; color="#A9C79A"; fontname="Helvetica-Bold"; fontsize=10;
+    users [label="Users and Groups (WT)\nUserService, GroupService\nMembership protocol"];
+    exp [label="Expenses (MA)\nExpenseService\nExpenseBuilder [Builder]"];
+    split [label="Split Engine (MA)\nSplitStrategyFactory [Factory]\nSplitStrategy x4 [Strategy]"];
+    ledger [label="Ledger and Settlement (AR)\nSettlementFacade [Facade]\nLedgerService, SettlementPlanner"];
+    reports [label="Reports (WT)\nReportService\nReportWorker (thread pool)\nCSV + HTML exporters"]; }
+  bus [label="EventBus [Observer]\nExpenseRecorded, ExpenseVoided,\nSettlementRecorded", fillcolor="#FFF6E5", color="#D9A441"];
+  uow [label="UnitOfWork\nLockRegistry (per-group lock)\n+ BEGIN IMMEDIATE", fillcolor="#FFF6E5", color="#D9A441"];
+  subgraph cluster_persist { label="Persistence (hisaab/persistence)"; style="rounded,filled"; fillcolor="#F5F5F5"; color="#BBBBBB"; fontname="Helvetica-Bold"; fontsize=10;
+    repos [label="Repository interfaces\n(one per aggregate, LedgerReader read-only)"]; sqlite [label="SQLite adapters\nWAL, one connection per thread\nclose() closes all"]; mem [label="In-memory adapters on InMemoryTable\n(unit tests)"]; }
+  boot [label="bootstrap.py\ncomposition root", shape=note, fillcolor="#FFFFFF"];
+  routes -> users; routes -> exp; routes -> ledger; routes -> reports;
+  exp -> split [label=" create(type)"]; exp -> users [label=" Membership", style=dashed]; ledger -> users [style=dashed]; reports -> users [style=dashed];
+  exp -> bus [label=" publish"]; ledger -> bus [label=" publish"]; bus -> ledger [label=" LedgerService\n handlers", color="#D9A441"];
+  exp -> uow; ledger -> uow; users -> uow; reports -> uow [label=" read snapshot"];
+  users -> repos; exp -> repos; ledger -> repos; reports -> repos;
+  sqlite -> repos [style=dashed, arrowhead=empty, label=" implements"]; mem -> repos [style=dashed, arrowhead=empty];
+  boot -> sqlite [style=dotted]; boot -> routes [style=dotted, label=" wires"];
+  {rank=same; bus; uow;}
+}
